@@ -25,7 +25,7 @@ Inference engine, OpenAI-compatible server, Python library, and web studio for *
 
 **Weights:** [Zyphra/ZONOS3-Small](https://huggingface.co/Zyphra/ZONOS3-Small) (downloaded automatically on first run) · **Hosted API:** [Zyphra Inference Cloud](https://platform.zyphra.com/) · **Blog:** [ZONOS3-Small Release Post](https://www.zyphra.com/our-work/zonos3-small) · **Dataset:** [Zyphra/ZONOS3-dataset](https://huggingface.co/datasets/Zyphra/ZONOS3-dataset) · **License:** [Apache 2.0](LICENSES/Apache-2.0.txt)
 
-> **Note:** ZONOS3-Small is a **base checkpoint** (a posttrained release is coming soon) and is designed as a server-class model. For browsers, phones, and laptops, **ZONOS3-Mini** and its WebGPU and GGML runtimes remain the recommended choice.
+> **Note:** ZONOS3-Small is designed as a server-class model. For browsers, phones, and laptops, **ZONOS3-Mini** and its WebGPU and GGML runtimes remain the recommended choice.
 
 ## Capabilities
 
