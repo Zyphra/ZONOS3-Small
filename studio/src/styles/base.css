@@ -1,0 +1,508 @@
+/* Reset, typography and the shared primitives (.btn, .input, .chip, .seg, .switch, .slider, .panel, .menu …). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs-14);
+  line-height: 1.5;
+  font-weight: 400;
+  font-feature-settings: 'tnum' 1, 'cv11' 1, 'ss01' 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+}
+h1 {
+  font-size: var(--fs-28);
+}
+h2 {
+  font-size: var(--fs-20);
+}
+h3 {
+  font-size: var(--fs-16);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--brand) 35%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-feature-settings: normal;
+}
+.muted {
+  color: var(--text-2);
+}
+.faint {
+  color: var(--text-3);
+}
+.small {
+  font-size: var(--fs-12);
+}
+.label {
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── buttons ───────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  height: 36px;
+  padding: 0 var(--s4);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  font-size: var(--fs-14);
+  white-space: nowrap;
+  transition:
+    background var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    box-shadow var(--t) var(--ease);
+}
+.btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.btn.sm {
+  height: 28px;
+  padding: 0 var(--s3);
+  font-size: var(--fs-13);
+}
+.btn-primary {
+  background: var(--inv);
+  color: var(--inv-text);
+  border-color: var(--inv);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--inv);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 30%, transparent);
+}
+.btn-ghost {
+  border-color: transparent;
+}
+.btn-danger {
+  color: var(--bad);
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  transition: background var(--t-fast) var(--ease);
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.icon-btn.sm {
+  width: 28px;
+  height: 28px;
+}
+.icon-btn.on {
+  color: var(--text);
+}
+
+/* ── fields ────────────────────────────────────────────── */
+.input,
+.textarea,
+.select {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-14);
+}
+.textarea {
+  padding: var(--s3);
+  line-height: 1.6;
+  resize: vertical;
+}
+.select {
+  appearance: none;
+  padding-right: var(--s6);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-2) 50%), linear-gradient(135deg, var(--text-2) 50%, transparent 50%);
+  background-position:
+    calc(100% - 16px) 50%,
+    calc(100% - 11px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+}
+.input::placeholder,
+.textarea::placeholder {
+  color: var(--text-3);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.field > .label {
+  display: block;
+}
+.hint {
+  font-size: var(--fs-12);
+  color: var(--text-3);
+}
+.hint.warn {
+  color: var(--warn);
+}
+.hint.bad {
+  color: var(--bad);
+}
+
+/* ── chips and badges ──────────────────────────────────── */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  height: 28px;
+  padding: 0 var(--s3);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  white-space: nowrap;
+}
+button.chip:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.chip.on,
+.chip[aria-pressed='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--text-3);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--surface-2);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.badge.ok {
+  color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+}
+.badge.warn {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+.badge.bad {
+  color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 14%, transparent);
+}
+.badge.plain {
+  font-family: var(--font);
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--hue, var(--text-3));
+  flex: none;
+}
+.kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--line-strong);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+  color: var(--text-2);
+}
+
+/* ── segmented ─────────────────────────────────────────── */
+.seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+}
+.seg button {
+  height: 28px;
+  padding: 0 var(--s3);
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.seg button[aria-checked='true'],
+.seg button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--line-strong);
+}
+.seg button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── switch ────────────────────────────────────────────── */
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  cursor: pointer;
+  user-select: none;
+}
+.switch input {
+  appearance: none;
+  position: relative;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  transition: background var(--t) var(--ease);
+  flex: none;
+  cursor: pointer;
+}
+.switch input::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--bg);
+  transition: transform var(--t) var(--ease);
+}
+.switch input:checked {
+  background: var(--text);
+}
+.switch input:checked::after {
+  transform: translateX(14px);
+}
+.switch input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.switch input:disabled + span {
+  color: var(--text-3);
+}
+
+/* ── slider ────────────────────────────────────────────── */
+.slider {
+  width: 100%;
+  accent-color: var(--text);
+  height: 20px;
+  margin: 0;
+}
+
+/* ── panels, menus, popovers ───────────────────────────── */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+}
+.pop {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-pop);
+}
+.menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 220px;
+  padding: var(--s1);
+}
+.menu [role='menuitem'],
+.menu .item {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: var(--fs-14);
+}
+.menu [role='menuitem']:hover,
+.menu [role='menuitem']:focus-visible,
+.menu .item.active {
+  background: var(--surface-2);
+  outline: none;
+}
+.menu [role='menuitem']:disabled {
+  color: var(--text-3);
+}
+.menu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: var(--s1) 0;
+}
+.menu .head {
+  padding: var(--s2) var(--s3) var(--s1);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  color: var(--text-3);
+}
+
+/* New result cards fade in with a 4 px rise. */
+.enter {
+  animation: enter var(--t) var(--ease) both;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Drop targets (lib/material.ts `droptarget`). */
+.drop-ok {
+  outline: 1px dashed var(--line-strong);
+  outline-offset: 4px;
+  position: relative;
+}
+.drop-ok::after {
+  content: attr(data-drop-label);
+  position: absolute;
+  top: -14px;
+  right: 0;
+  z-index: 5;
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  background: var(--inv);
+  color: var(--inv-text);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  pointer-events: none;
+}
+.drop-ok.drop-over {
+  outline-style: solid;
+  outline-color: var(--text);
+}
+.drop-dim {
+  opacity: 0.35;
+  transition: opacity var(--t) var(--ease);
+}
+
+/* Modality hue carriers: set --hue for icons, active pills, accents. */
+.hue-speech {
+  --hue: var(--speech);
+}
+.hue-listen {
+  --hue: var(--listen);
+}
+.hue-sound {
+  --hue: var(--sound);
+}
+.hue-textgen {
+  --hue: var(--textgen);
+}
+.hue-voice {
+  --hue: var(--voice);
+}
+.hue-live {
+  --hue: var(--live);
+}
+.hue-media {
+  --hue: var(--media);
+}
+
+/* Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}

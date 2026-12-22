@@ -1,0 +1,131 @@
+/* Shell: nav rail | main column (scrolling content + transport) | clip shelf. */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+.shell.shelf-open {
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--shelf-w);
+}
+
+.main-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.content {
+  max-width: 1200px;
+  padding: var(--s6);
+}
+
+.ws-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s4);
+  margin-bottom: var(--s5);
+}
+.ws-head h1 {
+  font-size: var(--fs-28);
+  font-weight: 300;
+}
+.ws-head p {
+  margin-top: var(--s1);
+  color: var(--text-2);
+}
+.ws-head .actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+.cols {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--s5);
+  align-items: start;
+}
+
+.shelf-aside {
+  border-left: 1px solid var(--line);
+  background: var(--bg-raised);
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.transport {
+  height: var(--transport-h);
+  flex: none;
+  border-top: 1px solid var(--line);
+  background: var(--bg-raised);
+}
+
+/* Tablet: icon-only rail, shelf as an overlay drawer. */
+@media (min-width: 760px) and (max-width: 1023px) {
+  :root {
+    --rail-w: 64px;
+  }
+  .rail .nav-label {
+    display: none;
+  }
+  .shell.shelf-open {
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  }
+  .shell.shelf-open .shelf-aside {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--shelf-w);
+    z-index: 40;
+    box-shadow: var(--shadow-pop);
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .shell.shelf-open {
+    grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  }
+  .shell.shelf-open .shelf-aside {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--shelf-w);
+    z-index: 40;
+    box-shadow: var(--shadow-pop);
+  }
+}
+
+@media (max-width: 1100px) {
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

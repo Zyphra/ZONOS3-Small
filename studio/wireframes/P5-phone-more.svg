@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="964" viewBox="0 0 390 964" font-family="sans-serif">
+<rect x="0" y="0" width="390" height="964" fill="#ffffff"/>
+<rect x="0" y="0" width="390" height="56" rx="0" fill="#f2f2f2"/>
+<line x1="0" y1="56" x2="390" y2="56" stroke="#444444"/>
+<g transform="translate(16 20) scale(0.09820000000000001)">
+<path d="M52 12L48 0L112 29L176 0L172.5 12L132 31.5C119.834 38.4119 115.001 47.0057 112 58C109.023 46.9907 103.919 38.5163 92 31.5L52 12Z" fill="#222222"/>
+<path d="M28 54L24 42L112 82L200 42L196 54L132 84.5C120.163 91.4503 114.998 99.9976 112 111C108.997 100.003 103.724 91.4982 92 84.5L28 54Z" fill="#222222"/>
+<path d="M0 84L112 135L224 84L220 96L132 137.5C121 144 115.007 153.012 112 164C109 153 103 143 92 137.5L4 96L0 84Z" fill="#222222"/>
+</g>
+<text x="48" y="35" font-size="18" fill="#222222">More</text>
+<circle cx="326" cy="29" r="5" fill="#222222"/>
+<text x="338" y="33" font-size="12" fill="#222222">Ready</text>
+<rect x="0" y="740" width="390" height="48" rx="0" fill="#f2f2f2"/>
+<line x1="0" y1="740" x2="390" y2="740" stroke="#444444"/>
+<circle cx="22" cy="764" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="22" y="768" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">▶</text>
+<text x="42" y="768" font-size="12" fill="#222222">Okay, here's the plan… · French</text>
+<rect x="42" y="776" width="320" height="2" rx="0" fill="#bdbdbd"/>
+<rect x="42" y="776" width="96" height="2" rx="0" fill="#222222"/>
+<rect x="0" y="788" width="390" height="56" rx="0" fill="#f2f2f2"/>
+<line x1="0" y1="788" x2="390" y2="788" stroke="#444444"/>
+<circle cx="39" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="39" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sp</text>
+<text x="39" y="836" font-size="12" text-anchor="middle" fill="#222222">Speak</text>
+<circle cx="117" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="117" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Cv</text>
+<text x="117" y="836" font-size="12" text-anchor="middle" fill="#222222">Converse</text>
+<circle cx="195" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="195" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Ls</text>
+<text x="195" y="836" font-size="12" text-anchor="middle" fill="#222222">Listen</text>
+<circle cx="273" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="273" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sh</text>
+<text x="273" y="836" font-size="12" text-anchor="middle" fill="#222222">Shelf</text>
+<rect x="327" y="792" width="48" height="28" rx="14" fill="#e0e0e0"/>
+<circle cx="351" cy="806" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="351" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">⋯</text>
+<text x="351" y="836" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">More</text>
+<text x="16" y="74" font-size="12" fill="#444444">Script</text>
+<rect x="16" y="80" width="358" height="132" rx="4" fill="#ffffff" stroke="#444444"/>
+<text x="28" y="104" font-size="14" fill="#222222">Okay,</text>
+<text x="72.9" y="104" font-size="14" fill="#222222">here's</text>
+<text x="120.3" y="104" font-size="14" fill="#222222">the</text>
+<text x="147.8" y="104" font-size="14" fill="#222222">plan:</text>
+<text x="187.2" y="104" font-size="14" fill="#222222">we</text>
+<text x="211.7" y="104" font-size="14" fill="#222222">leave</text>
+<text x="254.1" y="104" font-size="14" fill="#222222">at</text>
+<text x="272.7" y="104" font-size="14" fill="#222222">seven.</text>
+<rect x="28" y="115" width="82.7" height="18" rx="9" fill="#e0e0e0" stroke="#888888"/>
+<text x="35" y="128" font-size="12" fill="#222222">[pause:0.5]</text>
+<text x="115.2" y="128" font-size="14" fill="#222222">I</text>
+<text x="123.7" y="128" font-size="14" fill="#222222">know,</text>
+<text x="169.6" y="128" font-size="14" fill="#222222">I</text>
+<text x="178.2" y="128" font-size="14" fill="#222222">know.</text>
+<text x="224.1" y="128" font-size="14" fill="#222222">But</text>
+<text x="252.5" y="128" font-size="14" fill="#222222">we'll</text>
+<text x="288.7" y="128" font-size="14" fill="#222222">grab</text>
+<text x="28" y="152" font-size="14" fill="#222222">coffee</text>
+<text x="75.8" y="152" font-size="14" fill="#222222">on</text>
+<text x="97.7" y="152" font-size="14" fill="#222222">the</text>
+<text x="125.1" y="152" font-size="14" fill="#222222">way.</text>
+<rect x="16" y="224" width="358" height="44" rx="4" fill="#ffffff" stroke="#444444"/>
+<circle cx="32" cy="246" r="5" fill="#888888"/>
+<text x="44" y="251" font-size="14" font-weight="700" fill="#222222">Harper</text>
+<text x="107.3" y="251" font-size="12" fill="#444444">EN · F</text>
+<text x="364" y="251" font-size="14" text-anchor="end" fill="#222222">▾</text>
+<rect x="0" y="0" width="390" height="788" rx="0" fill="#222222" opacity="0.35"/>
+<rect x="0" y="436" width="390" height="352" rx="16" fill="#ffffff" stroke="#444444"/>
+<rect x="175" y="444" width="40" height="4" rx="2" fill="#bdbdbd"/>
+<text x="20" y="480" font-size="18" fill="#222222">More</text>
+<line x1="20" y1="496" x2="370" y2="496" stroke="#e0e0e0"/>
+<circle cx="30" cy="524" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="30" y="528" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Dg</text>
+<text x="52" y="529" font-size="14" fill="#222222">Dialogue</text>
+<text x="370" y="529" font-size="18" text-anchor="end" fill="#444444">›</text>
+<line x1="20" y1="552" x2="370" y2="552" stroke="#e0e0e0"/>
+<circle cx="30" cy="580" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="30" y="584" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sn</text>
+<text x="52" y="585" font-size="14" fill="#222222">Sound</text>
+<text x="370" y="585" font-size="18" text-anchor="end" fill="#444444">›</text>
+<line x1="20" y1="608" x2="370" y2="608" stroke="#e0e0e0"/>
+<circle cx="30" cy="636" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="30" y="640" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Tx</text>
+<text x="52" y="641" font-size="14" fill="#222222">Text</text>
+<text x="370" y="641" font-size="18" text-anchor="end" fill="#444444">›</text>
+<line x1="20" y1="664" x2="370" y2="664" stroke="#e0e0e0"/>
+<circle cx="30" cy="692" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="30" y="696" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Vo</text>
+<text x="52" y="697" font-size="14" fill="#222222">Voices</text>
+<text x="370" y="697" font-size="18" text-anchor="end" fill="#444444">›</text>
+<line x1="20" y1="720" x2="370" y2="720" stroke="#e0e0e0"/>
+<circle cx="30" cy="748" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="30" y="752" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">St</text>
+<text x="52" y="753" font-size="14" fill="#222222">Settings</text>
+<text x="370" y="753" font-size="18" text-anchor="end" fill="#444444">›</text>
+<circle cx="361" cy="463" r="9" fill="#888888"/>
+<text x="361" y="467.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<rect x="0" y="844" width="390" height="120" fill="#f2f2f2"/>
+<line x1="0" y1="844" x2="390" y2="844" stroke="#444444"/>
+<circle cx="25" cy="862" r="9" fill="#888888"/>
+<text x="25" y="866.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<text x="42" y="866" font-size="12" fill="#222222">More: Dialogue, Sound, Text, Voices, Settings. The tab</text>
+<text x="42" y="885" font-size="12" fill="#222222">bar stays visible.</text>
+<rect x="0.5" y="0.5" width="389" height="963" fill="none" stroke="#444444"/>
+</svg>

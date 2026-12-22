@@ -1,0 +1,126 @@
+/* Zonos3 Studio design tokens. Dark is the default; [data-theme='light'] overrides.
+   Kept from Zyphra: the orange, the matte near-black / warm off-white base, the inverted primary pill, Inter +
+   JetBrains Mono, light headings, the chevron mark, the ease curve. Everything else is this studio's own. */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #0a0a0a;
+  --bg-raised: #111112;
+  --surface: #161618;
+  --surface-2: #1e1e21;
+  --line: #2a2a2e;
+  --line-strong: #4a4a50;
+  --text: #f5f3ee;
+  --text-2: #bdb9b0;
+  --text-3: #86837b;
+  --inv: #f5f3ee;
+  --inv-text: #0a0a0a;
+  --brand: #e7620f;
+  --brand-text: #e7620f;
+
+  /* Modality hues: each one codes a kind of material and nothing else. */
+  --speech: #f27fa5;
+  --listen: #4fd1c5;
+  --sound: #a78bfa;
+  --textgen: #e9c46a;
+  --voice: #7da8ff;
+  --live: #5ee0a0;
+  --media: #a8a39a;
+
+  --ok: #6fbf86;
+  --warn: #e39a4c;
+  --bad: #e5604f;
+  --backdrop: #000000a6;
+
+  /* Speaker palette (data colors, always paired with a text label). */
+  --spk-1: #93c5fd;
+  --spk-2: #fca5a5;
+  --spk-3: #86efac;
+  --spk-4: #fde68a;
+  --spk-5: #c4b5fd;
+  --spk-6: #f9a8d4;
+
+  --font: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-20: 20px;
+  --fs-28: 28px;
+  --fs-40: 40px;
+
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+
+  --shadow-1: none;
+  --shadow-pop: 0 18px 50px #000c;
+
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 100ms;
+  --t: 160ms;
+
+  --rail-w: 76px;
+  --shelf-w: 340px;
+  --transport-h: 56px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f4f4f2;
+  --bg-raised: #fbfbfa;
+  --surface: #ffffff;
+  --surface-2: #ecebe7;
+  --line: #e2e0da;
+  --line-strong: #9c9a94;
+  --text: #111111;
+  --text-2: #45443f;
+  --text-3: #6d6b65;
+  --inv: #161616;
+  --inv-text: #f4f4f2;
+  --brand-text: #b84a07;
+
+  --speech: #c23b6b;
+  --listen: #0f8f84;
+  --sound: #6d4fd8;
+  --textgen: #8a6a00;
+  --voice: #2f62d0;
+  --live: #12955a;
+  --media: #6e6a63;
+
+  --ok: #25753f;
+  --warn: #9a5208;
+  --bad: #c43d2c;
+  --backdrop: #11111159;
+
+  --spk-1: #2563eb;
+  --spk-2: #dc2626;
+  --spk-3: #16a34a;
+  --spk-4: #ca8a04;
+  --spk-5: #7c3aed;
+  --spk-6: #db2777;
+
+  --shadow-1: 0 1px 2px #0000000f, 0 4px 16px #0000000f;
+  --shadow-pop: 0 18px 50px #0000002e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0ms;
+    --t: 0ms;
+  }
+}

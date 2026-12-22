@@ -1,0 +1,863 @@
+{
+ "languages": {
+  "ar": {
+   "name": "Arabic",
+   "native": "العربية"
+  },
+  "bg": {
+   "name": "Bulgarian",
+   "native": "Български"
+  },
+  "cs": {
+   "name": "Czech",
+   "native": "Čeština"
+  },
+  "da": {
+   "name": "Danish",
+   "native": "Dansk"
+  },
+  "de": {
+   "name": "German",
+   "native": "Deutsch"
+  },
+  "el": {
+   "name": "Greek",
+   "native": "Ελληνικά"
+  },
+  "en": {
+   "name": "English",
+   "native": "English"
+  },
+  "es": {
+   "name": "Spanish",
+   "native": "Español"
+  },
+  "fi": {
+   "name": "Finnish",
+   "native": "Suomi"
+  },
+  "fil": {
+   "name": "Filipino",
+   "native": "Filipino"
+  },
+  "fr": {
+   "name": "French",
+   "native": "Français"
+  },
+  "he": {
+   "name": "Hebrew",
+   "native": "עברית"
+  },
+  "hi": {
+   "name": "Hindi",
+   "native": "हिन्दी"
+  },
+  "hu": {
+   "name": "Hungarian",
+   "native": "Magyar"
+  },
+  "id": {
+   "name": "Indonesian",
+   "native": "Bahasa Indonesia"
+  },
+  "it": {
+   "name": "Italian",
+   "native": "Italiano"
+  },
+  "ja": {
+   "name": "Japanese",
+   "native": "日本語"
+  },
+  "ko": {
+   "name": "Korean",
+   "native": "한국어"
+  },
+  "mr": {
+   "name": "Marathi",
+   "native": "मराठी"
+  },
+  "ms": {
+   "name": "Malay",
+   "native": "Bahasa Melayu"
+  },
+  "nl": {
+   "name": "Dutch",
+   "native": "Nederlands"
+  },
+  "no": {
+   "name": "Norwegian",
+   "native": "Norsk"
+  },
+  "pl": {
+   "name": "Polish",
+   "native": "Polski"
+  },
+  "pt": {
+   "name": "Portuguese",
+   "native": "Português"
+  },
+  "ro": {
+   "name": "Romanian",
+   "native": "Română"
+  },
+  "ru": {
+   "name": "Russian",
+   "native": "Русский"
+  },
+  "sk": {
+   "name": "Slovak",
+   "native": "Slovenčina"
+  },
+  "sv": {
+   "name": "Swedish",
+   "native": "Svenska"
+  },
+  "ta": {
+   "name": "Tamil",
+   "native": "தமிழ்"
+  },
+  "te": {
+   "name": "Telugu",
+   "native": "తెలుగు"
+  },
+  "th": {
+   "name": "Thai",
+   "native": "ไทย"
+  },
+  "tr": {
+   "name": "Turkish",
+   "native": "Türkçe"
+  },
+  "uk": {
+   "name": "Ukrainian",
+   "native": "Українська"
+  },
+  "ur": {
+   "name": "Urdu",
+   "native": "اردو"
+  },
+  "vi": {
+   "name": "Vietnamese",
+   "native": "Tiếng Việt"
+  },
+  "zh": {
+   "name": "Chinese",
+   "native": "中文"
+  }
+ },
+ "voices": [
+  {
+   "name": "nabil",
+   "display": "Nabil",
+   "lang": "ar",
+   "gender": "male",
+   "age": 58,
+   "blurb": "Unhurried Levantine storyteller with a voice like strong tea",
+   "tags": [],
+   "pick": "ar/male",
+   "pickId": "55d36f3ed55eb10bc72d1f26612de608a30614279f56beb86e9dfb22e9a01705"
+  },
+  {
+   "name": "yasmin",
+   "display": "Yasmin",
+   "lang": "ar",
+   "gender": "female",
+   "age": 29,
+   "blurb": "Bright, quick Arabic explainer",
+   "tags": [],
+   "pick": "ar/female",
+   "pickId": "169725b92851b87be1e4be555d116498963449c940a130a863669706cf2fa917"
+  },
+  {
+   "name": "raya",
+   "display": "Raya",
+   "lang": "bg",
+   "gender": "female",
+   "age": 27,
+   "blurb": "Easygoing Bulgarian conversationalist",
+   "tags": [],
+   "pick": "bg/female",
+   "pickId": "38da74b0c79431e96ca1f88f3220d1ca82c50e1c5132d5ffe31ced9cf36d325f"
+  },
+  {
+   "name": "radek",
+   "display": "Radek",
+   "lang": "cs",
+   "gender": "male",
+   "age": 41,
+   "blurb": "Very deep, crisp Czech morning-news voice",
+   "tags": [],
+   "pick": "cs/male",
+   "pickId": "073d1ebc51baccca4e81d5106db449a74eec89783fcdfe9bd78b8a6bf6b5206f"
+  },
+  {
+   "name": "klara",
+   "display": "Klára",
+   "lang": "cs",
+   "gender": "female",
+   "age": 35,
+   "blurb": "Upbeat Czech fitness coach",
+   "tags": [],
+   "pick": "cs/female",
+   "pickId": "83b073e8a31becc3eaff7aaccf682edcc5cd6e2e2dba686af3532d084addda69"
+  },
+  {
+   "name": "signe",
+   "display": "Signe",
+   "lang": "da",
+   "gender": "female",
+   "age": 40,
+   "blurb": "Candid Danish talk-show host",
+   "tags": [],
+   "pick": "da/female",
+   "pickId": "455c8832bba9ae03d558d25cc0ec8edcb970b20992c74b892c13e7210c0f690d"
+  },
+  {
+   "name": "mads",
+   "display": "Mads",
+   "lang": "da",
+   "gender": "male",
+   "age": 33,
+   "blurb": "Lively Danish football chatter",
+   "tags": [],
+   "pick": "da/male",
+   "pickId": "963d9ce713ca3c389cec556eec07876d541844e7580e21027c6a52ec1ac3f3d8"
+  },
+  {
+   "name": "jonas",
+   "display": "Jonas",
+   "lang": "de",
+   "gender": "male",
+   "age": 29,
+   "blurb": "Relaxed German tech talker",
+   "tags": [
+    "roomy"
+   ],
+   "pick": "de/male",
+   "pickId": "6993095a89f5cc077a31c22dd67750148eee05dd2ce6603169891680c34b43ac"
+  },
+  {
+   "name": "lena",
+   "display": "Lena",
+   "lang": "de",
+   "gender": "female",
+   "age": 30,
+   "blurb": "Friendly, clear German host",
+   "tags": [],
+   "pick": "de/female",
+   "pickId": "5f2b1e7dceabf04df7afc11a2394684809ac08a30b475ae3015f22eedc03f26d"
+  },
+  {
+   "name": "nikos",
+   "display": "Nikos",
+   "lang": "el",
+   "gender": "male",
+   "age": 37,
+   "blurb": "Animated Greek sports talker",
+   "tags": [],
+   "pick": "el/male",
+   "pickId": "7b8da0f4f7c22e380b2d4fc18c93fd28699e86ea3d88101129c706e41522408b"
+  },
+  {
+   "name": "callum",
+   "display": "Callum",
+   "lang": "en",
+   "gender": "male",
+   "age": 30,
+   "blurb": "Deep, laid-back Aussie commentator",
+   "tags": [
+    "roomy"
+   ],
+   "pick": "en/male",
+   "pickId": "08dde1999b71e8669dd7aafc0163c349a32bafc8f7ef18b40b023f81cadde0ea"
+  },
+  {
+   "name": "harper",
+   "display": "Harper",
+   "lang": "en",
+   "gender": "female",
+   "age": 33,
+   "blurb": "Warm American storyteller",
+   "tags": [],
+   "pick": "en/female",
+   "pickId": "7f1abba2ed1a12340af689e9ed4d308d222fb4a13f2974415f10d424dd23a262"
+  },
+  {
+   "name": "valeria",
+   "display": "Valeria",
+   "lang": "es",
+   "gender": "female",
+   "age": 35,
+   "blurb": "Energetic, unfiltered Spanish host",
+   "tags": [
+    "roomy"
+   ],
+   "pick": "es/female",
+   "pickId": "e1060bc5a2c8253bdde06da8c10076e128acc2c26921a3adf42d0def1acca0bc"
+  },
+  {
+   "name": "ernesto",
+   "display": "Ernesto",
+   "lang": "es",
+   "gender": "male",
+   "age": 52,
+   "blurb": "Calm, seasoned Spanish doctor",
+   "tags": [],
+   "pick": "es/male",
+   "pickId": "04da88b979cd9294c90fd4d54b015cfea9ecdbc29da86bdcaee3a89e01767f77"
+  },
+  {
+   "name": "eero",
+   "display": "Eero",
+   "lang": "fi",
+   "gender": "male",
+   "age": 28,
+   "blurb": "Thoughtful Finnish talker",
+   "tags": [
+    "roomy"
+   ],
+   "pick": "fi/male",
+   "pickId": "176b8d73a824b9954b507a3ca99053ae0ad1baf0f72c2039cb3572fd160d59da"
+  },
+  {
+   "name": "aino",
+   "display": "Aino",
+   "lang": "fi",
+   "gender": "female",
+   "age": 37,
+   "blurb": "Measured Finnish lecturer",
+   "tags": [
+    "roomy"
+   ],
+   "pick": "fi/female",
+   "pickId": "4d068b5187c24cd39ea9837c10da71c2a578e4f5b81936c9ba8b75a46729faf8"
+  },
+  {
+   "name": "ramon",
+   "display": "Ramon",
+   "lang": "fil",
+   "gender": "male",
+   "age": 52,
+   "blurb": "Steady Filipino reader",
+   "tags": [
+    "read"
+   ],
+   "pick": "fil/male",
+   "pickId": "30a60c4ad0b16c726162f35cc8dbe923c863f7fcce42761b15bdd7cc779e231e"
+  },
+  {
+   "name": "bea",
+   "display": "Bea",
+   "lang": "fil",
+   "gender": "female",
+   "age": 28,
+   "blurb": "Cheerful Filipino campus podcaster",
+   "tags": [],
+   "pick": "fil/female",
+   "pickId": "b93e8e13de9f95c2f54e4ff8edb25627d6b3e9271326ba0449157e1698dd08b5"
+  },
+  {
+   "name": "margaux",
+   "display": "Margaux",
+   "lang": "fr",
+   "gender": "female",
+   "age": 42,
+   "blurb": "Curious French science host",
+   "tags": [],
+   "pick": "fr/female",
+   "pickId": "861fb63d37f34c23dd34aa49b11c2ac9db41346455f5929f3cbc59710ba7ec8f"
+  },
+  {
+   "name": "bastien",
+   "display": "Bastien",
+   "lang": "fr",
+   "gender": "male",
+   "age": 25,
+   "blurb": "Brisk French geopolitics analyst",
+   "tags": [],
+   "pick": "fr/male",
+   "pickId": "8dc24c8324cb3a2b609117bde24f102cfac6717e84ac82007241c06771a4283e"
+  },
+  {
+   "name": "noam",
+   "display": "Noam",
+   "lang": "he",
+   "gender": "male",
+   "age": 27,
+   "blurb": "Enthusiastic Hebrew science explainer",
+   "tags": [],
+   "pick": "he/male",
+   "pickId": "6b379144d85a8bdf015f64d2e03e1b85ffb82f474f9b64c2f43bba78464e7814"
+  },
+  {
+   "name": "tamar",
+   "display": "Tamar",
+   "lang": "he",
+   "gender": "female",
+   "age": 39,
+   "blurb": "Sharp Hebrew news analyst",
+   "tags": [],
+   "pick": "he/female",
+   "pickId": "f18cfae5f3c3ece8efab2c3fe0d9358c16f64020f07f862995fdd52d8bfdd662"
+  },
+  {
+   "name": "arjun",
+   "display": "Arjun",
+   "lang": "hi",
+   "gender": "male",
+   "age": 34,
+   "blurb": "Easygoing Hinglish motivator",
+   "tags": [],
+   "pick": "hi/male",
+   "pickId": "cd146d1e06241a42243fea58c260a73356c47a6c8d6d189cd6768d83cee2eae9"
+  },
+  {
+   "name": "meera",
+   "display": "Meera",
+   "lang": "hi",
+   "gender": "female",
+   "age": 47,
+   "blurb": "Thoughtful Hindi book lover",
+   "tags": [
+    "read"
+   ],
+   "pick": "hi/female",
+   "pickId": "a88b67b7623aee714fe3764ae210f605a7cfa0c6a9869c804ec43b2340700af5"
+  },
+  {
+   "name": "zoltan",
+   "display": "Zoltán",
+   "lang": "hu",
+   "gender": "male",
+   "age": 41,
+   "blurb": "Deep-voiced Hungarian literary host",
+   "tags": [],
+   "pick": "hu/male",
+   "pickId": "4d274d09656feca9a22d3ac719c3bec73a17dace5a0749ed952b17ddb2a374ce"
+  },
+  {
+   "name": "reka",
+   "display": "Réka",
+   "lang": "hu",
+   "gender": "female",
+   "age": 27,
+   "blurb": "Frank, warm Hungarian talker",
+   "tags": [],
+   "pick": "hu/female",
+   "pickId": "04692a580bab29bea2f3afb86b2fc94750a2062344ee9e6aca679070a97140f2"
+  },
+  {
+   "name": "ayu",
+   "display": "Ayu",
+   "lang": "id",
+   "gender": "female",
+   "age": 24,
+   "blurb": "Gentle Indonesian confidante",
+   "tags": [
+    "read"
+   ],
+   "pick": "id/female",
+   "pickId": "ca8b4d9a15785acf27d15eaf8fe4ac4e0244fba4cb617af4dcb2d12ec45a3808"
+  },
+  {
+   "name": "giulia",
+   "display": "Giulia",
+   "lang": "it",
+   "gender": "female",
+   "age": 30,
+   "blurb": "Witty Italian podcaster",
+   "tags": [],
+   "pick": "it/female",
+   "pickId": "e423b191ebca078ea6b5022ef9549a95b2e6a1c5f61161a9c7c762986c0ee0aa"
+  },
+  {
+   "name": "luca",
+   "display": "Luca",
+   "lang": "it",
+   "gender": "male",
+   "age": 29,
+   "blurb": "Swiss-Italian radio voice",
+   "tags": [],
+   "pick": "it/male",
+   "pickId": "c34ea94497ba8070e95890241d98697bf521c9a1fbeb5dcedad3c707494f434f"
+  },
+  {
+   "name": "haruka",
+   "display": "Haruka",
+   "lang": "ja",
+   "gender": "female",
+   "age": 39,
+   "blurb": "Soothing Japanese music therapist",
+   "tags": [],
+   "pick": "ja/female",
+   "pickId": "e412a12568d8ae5220b2ca9c3da0d49356af6c0e789da0f4dd0cb38bfc7108f2"
+  },
+  {
+   "name": "kenji",
+   "display": "Kenji",
+   "lang": "ja",
+   "gender": "male",
+   "age": 53,
+   "blurb": "Veteran Japanese radio host",
+   "tags": [],
+   "pick": "ja/male",
+   "pickId": "ba8a2892c0167b095de7d32923d0deab349aa6764b316bf53a0a8c367c029e82"
+  },
+  {
+   "name": "seoyeon",
+   "display": "Seo-yeon",
+   "lang": "ko",
+   "gender": "female",
+   "age": 42,
+   "blurb": "Insightful Korean talk-show host",
+   "tags": [],
+   "pick": "ko/female",
+   "pickId": "8d3f4537ddb8cbb99eb1698c2b15ec3547420dda7814486a8edd97a9d70119bb"
+  },
+  {
+   "name": "minho",
+   "display": "Min-ho",
+   "lang": "ko",
+   "gender": "male",
+   "age": 26,
+   "blurb": "Upbeat Korean culture reporter",
+   "tags": [
+    "roomy"
+   ],
+   "pick": "ko/male",
+   "pickId": "7a208b80dd911500d687aa1c5d90b9f0852f37263de975bb02f01d03949a3290"
+  },
+  {
+   "name": "sayali",
+   "display": "Sayali",
+   "lang": "mr",
+   "gender": "female",
+   "age": 40,
+   "blurb": "Spirited Marathi commentator",
+   "tags": [],
+   "pick": "mr/female",
+   "pickId": "24d8419d210e3d06eefe9153e4fd7fdd8d6db2dc533b4ead4c249c6258d92f79"
+  },
+  {
+   "name": "aisyah",
+   "display": "Aisyah",
+   "lang": "ms",
+   "gender": "female",
+   "age": 27,
+   "blurb": "Bright Malay chat host",
+   "tags": [
+    "roomy"
+   ],
+   "pick": "ms/female",
+   "pickId": "dc0bd0be9ac3462ec08ecee6ba1665826cd54a53454929c53a153e6225efb0ba"
+  },
+  {
+   "name": "anouk",
+   "display": "Anouk",
+   "lang": "nl",
+   "gender": "female",
+   "age": 41,
+   "blurb": "Incisive Dutch interviewer",
+   "tags": [],
+   "pick": "nl/female",
+   "pickId": "a8005587bc06eea0789ea28dd26d23b3c9efb06cc42ef2cc051a5659511421b7"
+  },
+  {
+   "name": "daan",
+   "display": "Daan",
+   "lang": "nl",
+   "gender": "male",
+   "age": 25,
+   "blurb": "Brisk Dutch political commentator",
+   "tags": [],
+   "pick": "nl/male",
+   "pickId": "7b4687d00bbd305c76d3b09f03434c73b0d1e87240b91ae7c46b1a89b8690038"
+  },
+  {
+   "name": "sindre",
+   "display": "Sindre",
+   "lang": "no",
+   "gender": "male",
+   "age": 35,
+   "blurb": "Cheery Norwegian football pundit",
+   "tags": [],
+   "pick": "no/male",
+   "pickId": "2348d7715d199a1b948142b89fdc477541d1f5f2ec4e807e887b0bdeeb831f32"
+  },
+  {
+   "name": "ingrid",
+   "display": "Ingrid",
+   "lang": "no",
+   "gender": "female",
+   "age": 24,
+   "blurb": "Lively Norwegian football fan",
+   "tags": [],
+   "pick": "no/female",
+   "pickId": "5061313b6a89a32a4666d2a8bcfe1393dba2b3561777d9d00919f3a2925eea8c"
+  },
+  {
+   "name": "marek",
+   "display": "Marek",
+   "lang": "pl",
+   "gender": "male",
+   "age": 45,
+   "blurb": "Reflective Polish essayist",
+   "tags": [],
+   "pick": "pl/male",
+   "pickId": "4fc12fb3cd28983f5c9d0b2ae08cb4c5d6c5aad1bc5baaeab782ed2c3eb636ff"
+  },
+  {
+   "name": "zosia",
+   "display": "Zosia",
+   "lang": "pl",
+   "gender": "female",
+   "age": 29,
+   "blurb": "Playful Polish dating podcaster",
+   "tags": [],
+   "pick": "pl/female",
+   "pickId": "3245a9a20e167fc34145fb4641c3560f7b8927c46d48fc1d517617ddce708d7f"
+  },
+  {
+   "name": "bruna",
+   "display": "Bruna",
+   "lang": "pt",
+   "gender": "female",
+   "age": 29,
+   "blurb": "Brazilian football reporter, all energy",
+   "tags": [],
+   "pick": "pt/female",
+   "pickId": "cf718f06ee4ce27da850c74e9b8f4df9256fd033764c5bc07c35d8896b4df562"
+  },
+  {
+   "name": "tiago",
+   "display": "Tiago",
+   "lang": "pt",
+   "gender": "male",
+   "age": 43,
+   "blurb": "Calm Portuguese storyteller",
+   "tags": [],
+   "pick": "pt/male",
+   "pickId": "c45f83569cf21a1dc5a442dd8bcb9b86f02960b97c1dc85e038b6fdb97b5c2e0"
+  },
+  {
+   "name": "mihai",
+   "display": "Mihai",
+   "lang": "ro",
+   "gender": "male",
+   "age": 45,
+   "blurb": "Direct Romanian tech-and-life host",
+   "tags": [],
+   "pick": "ro/male",
+   "pickId": "e30f1d239539a6f3f41da6032c4dff6c3ac10a1171585360113065a10b0f55e8"
+  },
+  {
+   "name": "artyom",
+   "display": "Artyom",
+   "lang": "ru",
+   "gender": "male",
+   "age": 22,
+   "blurb": "Quick-witted young Russian entrepreneur",
+   "tags": [],
+   "pick": "ru/male",
+   "pickId": "c28301b50f721fbf74db06b557e19a854c91b78b6dbac61fee1802ec342c1aa2"
+  },
+  {
+   "name": "polina",
+   "display": "Polina",
+   "lang": "ru",
+   "gender": "female",
+   "age": 31,
+   "blurb": "Bright Russian business talker",
+   "tags": [],
+   "pick": "ru/female",
+   "pickId": "3c2bc32feed1d74e15d413827eb3274bf6319c61815f68f81d0acb7c96a803c1"
+  },
+  {
+   "name": "matej",
+   "display": "Matej",
+   "lang": "sk",
+   "gender": "male",
+   "age": 24,
+   "blurb": "Energetic Slovak trivia host",
+   "tags": [],
+   "pick": "sk/male",
+   "pickId": "c9c3cac47f97853914f6a0266afa4f6e00c4b28f4c6b5da30eb217c61cd308f5"
+  },
+  {
+   "name": "linus",
+   "display": "Linus",
+   "lang": "sv",
+   "gender": "male",
+   "age": 30,
+   "blurb": "Enthusiastic Swedish history buff",
+   "tags": [],
+   "pick": "sv/male",
+   "pickId": "3954cd9b05b6e75ed63ffd4addb9552d75d0b313053de57be27a0cb704873cfc"
+  },
+  {
+   "name": "elsa",
+   "display": "Elsa",
+   "lang": "sv",
+   "gender": "female",
+   "age": 29,
+   "blurb": "Warm Swedish parenting podcaster",
+   "tags": [],
+   "pick": "sv/female",
+   "pickId": "21f9e15463caae3946aee97efdae44a80415c0fe912e2f3073c7ece9a009d630"
+  },
+  {
+   "name": "kavya",
+   "display": "Kavya",
+   "lang": "ta",
+   "gender": "female",
+   "age": 30,
+   "blurb": "Expressive Tamil storyteller",
+   "tags": [
+    "roomy",
+    "read"
+   ],
+   "pick": "ta/female",
+   "pickId": "23c7fd66eaef088f2f294da14bed62b4bed3382476c85fbc6270612f840d7aeb"
+  },
+  {
+   "name": "lasya",
+   "display": "Lasya",
+   "lang": "te",
+   "gender": "female",
+   "age": 29,
+   "blurb": "Clear, careful Telugu reader",
+   "tags": [
+    "read"
+   ],
+   "pick": "te/female",
+   "pickId": "7426abc3e0e5c44969e67ad50d81cdbd5ed86175cce32a052fff42c544ad2837"
+  },
+  {
+   "name": "venkat",
+   "display": "Venkat",
+   "lang": "te",
+   "gender": "male",
+   "age": 63,
+   "blurb": "Venerable Telugu narrator",
+   "tags": [
+    "read"
+   ],
+   "pick": "te/male",
+   "pickId": "f74da012df148c865b8342d5b8e9af0115a1c790217cfcbdb7a48d5501c97f0d"
+  },
+  {
+   "name": "krit",
+   "display": "Krit",
+   "lang": "th",
+   "gender": "male",
+   "age": 32,
+   "blurb": "Laid-back Thai sports talker",
+   "tags": [],
+   "pick": "th/male",
+   "pickId": "f4cf2b94f9d360a82de27189d2e372dc9b68514f711aaaf338f062c64813215b"
+  },
+  {
+   "name": "malee",
+   "display": "Malee",
+   "lang": "th",
+   "gender": "female",
+   "age": 57,
+   "blurb": "Worldly Thai travel storyteller",
+   "tags": [
+    "roomy"
+   ],
+   "pick": "th/female",
+   "pickId": "9c14a27920006d9606d20e6d1b0dc39d38095fa9054d938f97c7f1d941e86750"
+  },
+  {
+   "name": "emre",
+   "display": "Emre",
+   "lang": "tr",
+   "gender": "male",
+   "age": 40,
+   "blurb": "Smooth Turkish finance host",
+   "tags": [],
+   "pick": "tr/male",
+   "pickId": "b57435aab3420002becc5be084a88dc44c0fac01a1165c9a722a1d67f207e8b0"
+  },
+  {
+   "name": "elif",
+   "display": "Elif",
+   "lang": "tr",
+   "gender": "female",
+   "age": 34,
+   "blurb": "Bubbly Turkish book lover",
+   "tags": [],
+   "pick": "tr/female",
+   "pickId": "9d704fb08aacf0026e644e49cf1b5e08ed1b29827d8fa58e33efaf1c6d86dd76"
+  },
+  {
+   "name": "taras",
+   "display": "Taras",
+   "lang": "uk",
+   "gender": "male",
+   "age": 38,
+   "blurb": "Confident Ukrainian business host",
+   "tags": [],
+   "pick": "uk/male",
+   "pickId": "ef9fa9ada3e4e9395506f93a9f4c414177afae7c0059d7c5e996308632a760a4"
+  },
+  {
+   "name": "faraz",
+   "display": "Faraz",
+   "lang": "ur",
+   "gender": "male",
+   "age": 23,
+   "blurb": "Earnest young Urdu speaker",
+   "tags": [],
+   "pick": "ur/male",
+   "pickId": "4e2285c01fe78d0cda90a17d06e82052dcc212793c442d3025d994ff292fbad8"
+  },
+  {
+   "name": "linh",
+   "display": "Linh",
+   "lang": "vi",
+   "gender": "female",
+   "age": 35,
+   "blurb": "Composed Vietnamese money mentor",
+   "tags": [],
+   "pick": "vi/female",
+   "pickId": "e0676fab1a62cbc9f177316d733c5014764bf6fb37a478d7303a16af46b4583f"
+  },
+  {
+   "name": "quang",
+   "display": "Quang",
+   "lang": "vi",
+   "gender": "male",
+   "age": 42,
+   "blurb": "Business-minded Vietnamese host",
+   "tags": [],
+   "pick": "vi/male",
+   "pickId": "397e9a5dfef15733fff9f4586676f82eda6e5d4edc0252a83fab4e381cf0cdc4"
+  },
+  {
+   "name": "meiling",
+   "display": "Mei-ling",
+   "lang": "zh",
+   "gender": "female",
+   "age": 61,
+   "blurb": "Seasoned Taiwanese news anchor",
+   "tags": [],
+   "pick": "zh/female",
+   "pickId": "11551f187f81fa447953097c515379f6bd9335cef7483766ff3628d32091d4d4"
+  },
+  {
+   "name": "wei",
+   "display": "Wei",
+   "lang": "zh",
+   "gender": "male",
+   "age": 38,
+   "blurb": "Polished Taiwanese radio commentator",
+   "tags": [
+    "read"
+   ],
+   "pick": "zh/male",
+   "pickId": "48a2264dd606a6076b191f3394c026fdc42f4133830e36bf14dd77c5cfa53019"
+  }
+ ]
+}

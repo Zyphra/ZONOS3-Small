@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1020" viewBox="0 0 1440 1020" font-family="sans-serif">
+<rect x="0" y="0" width="1440" height="1020" fill="#ffffff"/>
+<rect x="0" y="0" width="76" height="900" rx="0" fill="#f2f2f2"/>
+<line x1="76" y1="0" x2="76" y2="900" stroke="#444444"/>
+<g transform="translate(24 14) scale(0.125)">
+<path d="M52 12L48 0L112 29L176 0L172.5 12L132 31.5C119.834 38.4119 115.001 47.0057 112 58C109.023 46.9907 103.919 38.5163 92 31.5L52 12Z" fill="#222222"/>
+<path d="M28 54L24 42L112 82L200 42L196 54L132 84.5C120.163 91.4503 114.998 99.9976 112 111C108.997 100.003 103.724 91.4982 92 84.5L28 54Z" fill="#222222"/>
+<path d="M0 84L112 135L224 84L220 96L132 137.5C121 144 115.007 153.012 112 164C109 153 103 143 92 137.5L4 96L0 84Z" fill="#222222"/>
+</g>
+<text x="38" y="50" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Zonos3</text>
+<circle cx="38" cy="84" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="38" y="88" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sp</text>
+<text x="38" y="112" font-size="12" text-anchor="middle" fill="#222222">Speak</text>
+<circle cx="38" cy="144" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="38" y="148" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Dg</text>
+<text x="38" y="172" font-size="12" text-anchor="middle" fill="#222222">Dialogue</text>
+<circle cx="38" cy="204" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="38" y="208" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Cv</text>
+<text x="38" y="232" font-size="12" text-anchor="middle" fill="#222222">Converse</text>
+<circle cx="38" cy="264" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="38" y="268" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Ls</text>
+<text x="38" y="292" font-size="12" text-anchor="middle" fill="#222222">Listen</text>
+<circle cx="38" cy="324" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="38" y="328" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sn</text>
+<text x="38" y="352" font-size="12" text-anchor="middle" fill="#222222">Sound</text>
+<circle cx="38" cy="384" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="38" y="388" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Tx</text>
+<text x="38" y="412" font-size="12" text-anchor="middle" fill="#222222">Text</text>
+<circle cx="38" cy="444" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="38" y="448" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Vo</text>
+<text x="38" y="472" font-size="12" text-anchor="middle" fill="#222222">Voices</text>
+<circle cx="38" cy="656" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="38" y="660" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Ac</text>
+<text x="38" y="684" font-size="12" text-anchor="middle" fill="#222222">Activity</text>
+<circle cx="38" cy="716" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="38" y="720" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Th</text>
+<text x="38" y="744" font-size="12" text-anchor="middle" fill="#222222">Theme</text>
+<circle cx="38" cy="776" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="38" y="780" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">St</text>
+<text x="38" y="804" font-size="12" text-anchor="middle" fill="#222222">Settings</text>
+<circle cx="38" cy="834" r="5" fill="#222222"/>
+<text x="38" y="858" font-size="12" text-anchor="middle" fill="#222222">Ready</text>
+<text x="108" y="52" font-size="24" fill="#222222">Okay, here's the plan… · French</text>
+<text x="108" y="78" font-size="14" fill="#444444">Speech · 6.8 s · made 2 min ago</text>
+<rect x="76" y="844" width="1364" height="56" rx="0" fill="#f2f2f2"/>
+<line x1="76" y1="844" x2="1440" y2="844" stroke="#444444"/>
+<circle cx="102" cy="872" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="102" y="876" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">▶</text>
+<circle cx="130" cy="872" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="130" y="876" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">■</text>
+<text x="156" y="877" font-size="14" fill="#222222">Okay, here's the plan… · French</text>
+<polyline points="406,862.3 409,877.7 412,863.8 415,877.3 418,865.5 421,876.7 424,865.3 427,878.5 430,867.5 433,876.5 436,864.9 439,879.9 442,866.2 445,879.5 448,866.6 451,876.4 454,866.7 457,876.2 460,866.4 463,878.6 466,864.8 469,880.3 472,866.9 475,877.1 478,867.3 481,876.7 484,867.6 487,877.1 490,864.3 493,879.1 496,865.8 499,879.9 502,865 505,881.8 508,862.9 511,879.3 514,867.1 517,879.4 520,866.4 523,878 526,865.6 529,879.1 532,862.8 535,878.5 538,866.4 541,879.6 544,866.7 547,880.1 550,866.3 553,877.7 556,865.5 559,879.4 562,863.8 565,877.9 568,863.3 571,877.1 574,864.1 577,878.3 580,865.2 583,877.9 586,867.1 589,875.5 592,868.3 595,876.4 598,865.6 601,879.5 604,865.8 607,881 610,861.5 613,878.1 616,866.8 619,881.8 622,864.7 625,879.5 628,865.4 631,878.8 634,863.9 637,878.1 640,865.1 643,879.6 646,867.6 649,878.7 652,865.5 655,877.9 658,867.1 661,879 664,865.5 667,877.4 670,867.3 673,877 676,866.7 679,876.4 682,865.3 685,880.1 688,865.3 691,878.2 694,866.2 697,878.3 700,862.5 703,877.6 706,864.4 709,879 712,867.6 715,877.1 718,867.1 721,878.7 724,864 727,879.1 730,865.5 733,876.9 736,867.4 739,876.9 742,867.1 745,876.8 748,864.8 751,878.4 754,866 757,878.5 760,866.7 763,879 766,866.2 769,879.8 772,861.8 775,878.4 778,863.1 781,878.6 784,863.8 787,878.5 790,862.7 793,879.5 796,863 799,878.3 802,865.1 805,876.4 808,867.6 811,877.3 814,866 817,879.8 820,863.7 823,877.3 826,864.5 829,876.7 832,865.8 835,877.3 838,865.4 841,876.8 844,864.8 847,878.9 850,863.7 853,878.1 856,863.2 859,879.5 862,864.2 865,876.7 868,864.8 871,878 874,864.8 877,876.5 880,865 883,878.3 886,864.3 889,878.2 892,865.6 895,880.1 898,862.9 901,881.7 904,866.1 907,879.4 910,866.4 913,878.8 916,866.6 919,876.9 922,866.4 925,879 928,865.9 931,880.5 934,861.5 937,877.3 940,862.8 943,877.4 946,867.3 949,878.8 952,864.3 955,878.1 958,865 961,878.9 964,862.5 967,877.9 970,860.7 973,881.2 976,863.2 979,876.3 982,865.6 985,877.9 988,863.7 991,880.9 994,865.8 997,880.8 1000,864.9 1003,878.6 1006,864.9 1009,880.6 1012,862.2 1015,882.4 1018,865.8 1021,880.1 1024,866.1 1027,879.9 1030,865.7 1033,880.5 1036,865.5 1039,877.3 1042,866.3 1045,877.6 1048,862.1 1051,878.8 1054,864.2 1057,879.4 1060,863 1063,880.7 1066,863.2 1069,878.7 1072,865.3 1075,878.6 1078,866.6 1081,877.7 1084,863 1087,878.2 1090,864.5 1093,879.8 1096,865.6 1099,879.1 1102,866.5 1105,879.5 1108,864 1111,879.6 1114,865.3 1117,879.3 1120,866.3 1123,877.5 1126,863.8 1129,878.7 1132,864.8 1135,877.8 1138,865.9 1141,877.8 1144,865.7 1147,878.3 1150,864.6 1153,877.1 1156,865.6 1159,880.3 1162,865.4 1165,882.3 1168,863 1171,877.5 1174,865.8 1177,877.4 1180,867.2 1183,877.1 1186,867 1189,879.1 1192,865.4 1195,879.8 1198,865.8 1201,878.8 1204,866 1207,879 1210,865.3 1213,878.3 1216,865.3 1219,878.8 1222,865.4 1225,877.9 1228,866.9 1231,877.2 1234,864.8 1237,879.8 1240,866 1243,879.9 1246,863.2 1249,879.1 1252,867.6 1255,878.1 1258,865.5 1261,879.2 1264,866.1" fill="none" stroke="#444444"/>
+<rect x="662.4" y="852" width="2" height="40" rx="0" fill="#222222"/>
+<text x="1364" y="877" font-size="12" text-anchor="end" fill="#222222">0:02 / 0:06</text>
+<circle cx="1384" cy="872" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="1384" y="876" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">↓</text>
+<circle cx="1412" cy="872" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="1412" y="876" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">↗</text>
+<rect x="1266" y="40" width="42" height="32" rx="16" fill="#ffffff" stroke="#444444"/>
+<text x="1287" y="61" font-size="14" text-anchor="middle" fill="#222222">⋯</text>
+<rect x="1185" y="40" width="73" height="32" rx="16" fill="#ffffff" stroke="#444444"/>
+<text x="1221.5" y="61" font-size="14" text-anchor="middle" fill="#222222">Remix</text>
+<rect x="1041" y="40" width="136" height="32" rx="16" fill="#ffffff" stroke="#444444"/>
+<text x="1109" y="61" font-size="14" text-anchor="middle" fill="#222222">Download WAV</text>
+<rect x="960" y="40" width="73" height="32" rx="16" fill="#ffffff" stroke="#444444"/>
+<text x="996.5" y="61" font-size="14" text-anchor="middle" fill="#222222">▶ Play</text>
+<rect x="108" y="100" width="760" height="176" rx="4" fill="#ffffff" stroke="#444444"/>
+<rect x="706" y="108" width="150" height="28" rx="14" fill="#e0e0e0"/>
+<rect x="708" y="110" width="59" height="24" rx="12" fill="#ffffff" stroke="#444444"/>
+<text x="737.5" y="126.3" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Wave</text>
+<text x="810.5" y="126.3" font-size="12" text-anchor="middle" fill="#444444">Spectrum</text>
+<polyline points="120,166.1 123,206.4 126,172.2 129,207.6 132,173.2 135,208.5 138,176.8 141,207.4 144,171.4 147,214 150,166.1 153,204.1 156,175.4 159.1,208.4 162.1,172.3 165.1,211.8 168.1,167.3 171.1,209.4 174.1,163.3 177.1,219.4 180.1,172 183.1,213.7 186.1,174.1 189.1,212.7 192.1,165 195.1,209.2 198.1,167.7 201.1,213.8 204.1,173.3 207.1,214.6 210.1,155.6 213.1,205.5 216.1,172.5 219.1,209.1 222.1,163.5 225.1,211.5 228.1,165 231.2,207.8 234.2,158.2 237.2,210.2 240.2,173.4 243.2,215.9 246.2,175.5 249.2,212.2 252.2,164.6 255.2,216.5 258.2,164.9 261.2,217.6 264.2,171.5 267.2,208.5 270.2,176.8 273.2,203 276.2,177.6 279.2,205.7 282.2,167.5 285.2,203.1 288.2,170.5 291.2,202.9 294.2,174.7 297.2,215.8 300.2,168 303.2,216.5 306.3,173.8 309.3,210.5 312.3,172.4 315.3,212.6 318.3,174.2 321.3,215.5 324.3,170.9 327.3,213 330.3,171.1 333.3,209.1 336.3,167.7 339.3,209.9 342.3,176.9 345.3,203.7 348.3,174.5 351.3,201.1 354.3,175.8 357.3,206.7 360.3,171.4 363.3,205.2 366.3,175.7 369.3,205 372.3,170.8 375.3,210.9 378.4,168.6 381.4,215.4 384.4,163.9 387.4,205.5 390.4,175.2 393.4,208.5 396.4,164.4 399.4,220.1 402.4,171.2 405.4,214.3 408.4,169.2 411.4,212.8 414.4,164.3 417.4,218.2 420.4,165.6 423.4,218.5 426.4,168.8 429.4,210.5 432.4,163.9 435.4,215.3 438.4,173.5 441.4,218.8 444.4,164.8 447.4,204.4 450.4,172.7 453.5,208.8 456.5,165.9 459.5,219 462.5,163 465.5,209.9 468.5,175.6 471.5,205 474.5,170.8 477.5,203.4 480.5,172.7 483.5,203.9 486.5,174.1 489.5,207.1 492.5,167.9 495.5,206 498.5,172.5 501.5,203.9 504.5,176.8 507.5,206.3 510.5,165 513.5,217.6 516.5,170.2 519.5,207 522.5,170.5 525.6,210.8 528.6,167.1 531.6,209.1 534.6,171.5 537.6,207.7 540.6,173.2 543.6,212.1 546.6,167.6 549.6,202.9 552.6,170 555.6,205.3 558.6,165 561.6,211.9 564.6,161.3 567.6,208.8 570.6,166.9 573.6,207.7 576.6,170.4 579.6,216.1 582.6,156.8 585.6,206.9 588.6,164.4 591.6,210.2 594.6,164.2 597.6,207.1 600.7,173.3 603.7,218 606.7,166.7 609.7,201.8 612.7,177.8 615.7,206.6 618.7,170.3 621.7,217.1 624.7,165.5 627.7,208.1 630.7,168.3 633.7,207.2 636.7,176.5 639.7,216.2 642.7,173.7 645.7,214.3 648.7,166.3 651.7,218.8 654.7,172.7 657.7,203.4 660.7,172.3 663.7,210.5 666.7,174.3 669.7,213.1 672.8,175.7 675.8,214 678.8,173 681.8,209 684.8,170.3 687.8,211.8 690.8,173.8 693.8,208.5 696.8,167.8 699.8,210 702.8,168 705.8,210.6 708.8,172.3 711.8,210.8 714.8,163 717.8,206.9 720.8,163.8 723.8,213.6 726.8,167.3 729.8,218.9 732.8,161.3 735.8,204.2 738.8,166.9 741.8,211.2 744.8,171 747.9,222 750.9,169.3 753.9,202.9 756.9,169.9 759.9,206.5 762.9,164.7 765.9,203.6 768.9,172.8 771.9,210.8 774.9,174.7 777.9,211.3 780.9,164.8 783.9,205 786.9,171.3 789.9,206.7 792.9,170.1 795.9,205.4 798.9,174.9 801.9,202.9 804.9,166.4 807.9,215.6 810.9,173.1 813.9,212.2 816.9,165 820,215.9 823,166.4 826,216 829,172.8 832,216.8 835,172.5 838,207.9 841,168.7 844,208.8 847,170.9 850,217.7 853,166.8 856,210.7" fill="none" stroke="#444444"/>
+<rect x="249.9" y="144" width="292.2" height="92" rx="0" fill="#bdbdbd" stroke="#444444" opacity="0.55"/>
+<rect x="246.9" y="180" width="6" height="20" rx="2" fill="#222222"/>
+<rect x="539.1" y="180" width="6" height="20" rx="2" fill="#222222"/>
+<text x="120" y="128" font-size="12" font-weight="700" fill="#222222">Region 1.2–3.9 s</text>
+<rect x="120" y="244" width="116" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="178" y="261.3" font-size="12" text-anchor="middle" fill="#222222">Crop to new clip</text>
+<rect x="242" y="244" width="82" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="283" y="261.3" font-size="12" text-anchor="middle" fill="#222222">Transcribe</text>
+<rect x="330" y="244" width="87" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="373.5" y="261.3" font-size="12" text-anchor="middle" fill="#222222">Translate…</text>
+<rect x="423" y="244" width="71" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="458.5" y="261.3" font-size="12" text-anchor="middle" fill="#222222">Describe</text>
+<rect x="500" y="244" width="52" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="526" y="261.3" font-size="12" text-anchor="middle" fill="#222222">Ask…</text>
+<rect x="558" y="244" width="60" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="588" y="261.3" font-size="12" text-anchor="middle" fill="#222222">More ▾</text>
+<text x="108" y="305" font-size="12" font-weight="700" fill="#444444">Then…</text>
+<rect x="158" y="288" width="212" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="264" y="305.3" font-size="12" text-anchor="middle" fill="#222222">Speak translation in this voice…</text>
+<rect x="376" y="288" width="84" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="418" y="305.3" font-size="12" text-anchor="middle" fill="#222222">Continue…</text>
+<rect x="466" y="288" width="98" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="515" y="305.3" font-size="12" text-anchor="middle" fill="#222222">Make voice…</text>
+<rect x="570" y="288" width="82" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="611" y="305.3" font-size="12" text-anchor="middle" fill="#222222">Transcribe</text>
+<rect x="108" y="330" width="760" height="132" rx="4" fill="#ffffff" stroke="#444444"/>
+<text x="124" y="354" font-size="14" font-weight="700" fill="#222222">Made by</text>
+<rect x="124" y="370" width="161" height="24" rx="12" fill="#f2f2f2" stroke="#888888"/>
+<text x="204.5" y="386" font-size="12" text-anchor="middle" fill="#222222">Okay, here's the plan…</text>
+<text x="291" y="386" font-size="14" fill="#222222">→</text>
+<rect x="308.7" y="370" width="146" height="24" rx="12" fill="#bdbdbd" stroke="#888888"/>
+<text x="381.7" y="386" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Translate · French</text>
+<text x="460.7" y="386" font-size="14" fill="#222222">→</text>
+<rect x="478.5" y="370" width="116" height="24" rx="12" fill="#f2f2f2" stroke="#888888"/>
+<text x="536.5" y="386" font-size="12" text-anchor="middle" fill="#222222">translation note</text>
+<text x="600.5" y="386" font-size="14" fill="#222222">→</text>
+<rect x="618.2" y="370" width="158" height="24" rx="12" fill="#bdbdbd" stroke="#888888"/>
+<text x="697.2" y="386" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Speak in voice · clip</text>
+<text x="782.2" y="386" font-size="14" fill="#222222">→</text>
+<rect x="799.9" y="370" width="67" height="24" rx="12" fill="#f2f2f2" stroke="#888888"/>
+<text x="833.4" y="386" font-size="12" text-anchor="middle" fill="#222222">this clip</text>
+<rect x="124" y="412" width="174" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="211" y="429.3" font-size="12" text-anchor="middle" fill="#222222">Run this on another clip…</text>
+<rect x="308" y="412" width="118" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="367" y="429.3" font-size="12" text-anchor="middle" fill="#222222">Save as recipe…</text>
+<rect x="108" y="476" width="760" height="200" rx="4" fill="#ffffff" stroke="#444444"/>
+<text x="124" y="500" font-size="14" font-weight="700" fill="#222222">Notes</text>
+<text x="124" y="526" font-size="12" font-weight="700" fill="#444444">Transcript · 1 min ago</text>
+<rect x="124" y="541" width="101.8" height="22" rx="11" fill="#e0e0e0" stroke="#888888"/>
+<text x="132" y="556" font-size="12" font-weight="700" fill="#222222">Speaker 1 ✎</text>
+<text x="230.2" y="556" font-size="14" fill="#222222">D'accord,</text>
+<text x="300.9" y="556" font-size="14" fill="#222222">voici</text>
+<text x="337.7" y="556" font-size="14" fill="#222222">le</text>
+<text x="354.7" y="556" font-size="14" fill="#222222">plan</text>
+<text x="389.4" y="556" font-size="14" fill="#222222">:</text>
+<text x="398.6" y="556" font-size="14" fill="#222222">on</text>
+<text x="420.5" y="556" font-size="14" fill="#222222">part</text>
+<text x="453.6" y="556" font-size="14" fill="#222222">à</text>
+<text x="466.7" y="556" font-size="14" fill="#222222">sept</text>
+<text x="501.4" y="556" font-size="14" fill="#222222">heures.</text>
+<text x="558.3" y="556" font-size="14" fill="#222222">Je</text>
+<text x="575.5" y="556" font-size="14" fill="#222222">sais,</text>
+<text x="611.5" y="556" font-size="14" fill="#222222">je</text>
+<text x="628.4" y="556" font-size="14" fill="#222222">sais.</text>
+<text x="664.4" y="556" font-size="14" fill="#222222">Mais</text>
+<text x="700.7" y="556" font-size="14" fill="#222222">on</text>
+<text x="722.6" y="556" font-size="14" fill="#222222">prendra</text>
+<text x="782.4" y="556" font-size="14" fill="#222222">un</text>
+<text x="804.6" y="556" font-size="14" fill="#222222">café</text>
+<text x="124" y="584" font-size="14" fill="#222222">en</text>
+<text x="145.9" y="584" font-size="14" fill="#222222">route.</text>
+<text x="124" y="625" font-size="12" font-weight="700" fill="#444444">Then…</text>
+<rect x="174" y="608" width="74" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="211" y="625.3" font-size="12" text-anchor="middle" fill="#222222">Re-speak</text>
+<rect x="254" y="608" width="118" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="313" y="625.3" font-size="12" text-anchor="middle" fill="#222222">Speak in voice…</text>
+<rect x="378" y="608" width="122" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="439" y="625.3" font-size="12" text-anchor="middle" fill="#222222">Send to Dialogue</text>
+<rect x="506" y="608" width="49" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="530.5" y="625.3" font-size="12" text-anchor="middle" fill="#222222">Copy</text>
+<text x="124" y="660" font-size="12" fill="#444444">Earlier results ▸</text>
+<rect x="892" y="100" width="416" height="420" rx="4" fill="#ffffff" stroke="#444444"/>
+<text x="908" y="126" font-size="14" font-weight="700" fill="#222222">Provenance</text>
+<text x="908" y="156" font-size="12" fill="#444444">Route</text>
+<text x="982" y="156" font-size="14" fill="#222222">/v1/audio/speech</text>
+<text x="908" y="180" font-size="12" fill="#444444">Seed</text>
+<text x="982" y="180" font-size="14" fill="#222222">5512</text>
+<text x="908" y="204" font-size="12" fill="#444444">Voice</text>
+<text x="982" y="204" font-size="14" fill="#222222">Clip: Okay, here's the plan… (0–30 s)</text>
+<text x="908" y="228" font-size="12" fill="#444444">TTFA</text>
+<text x="982" y="228" font-size="14" fill="#222222">0.21 s</text>
+<text x="908" y="252" font-size="12" fill="#444444">Finish</text>
+<text x="982" y="252" font-size="14" fill="#222222">stop</text>
+<text x="908" y="276" font-size="12" fill="#444444">Source</text>
+<text x="982" y="276" font-size="14" fill="#222222">Okay, here's the plan…</text>
+<rect x="908" y="300" width="384" height="160" rx="4" fill="#f2f2f2" stroke="#444444"/>
+<text x="920" y="324" font-size="12" fill="#222222">{ &quot;input&quot;: &quot;D'accord, voici le plan…&quot;,</text>
+<text x="920" y="348" font-size="12" fill="#222222">  &quot;ref_audio&quot;: { &quot;clipId&quot;: &quot;8f3c…&quot; },</text>
+<text x="920" y="372" font-size="12" fill="#222222">  &quot;ref_text&quot;: &quot;Okay, here's the plan…&quot;,</text>
+<text x="920" y="396" font-size="12" fill="#222222">  &quot;seed&quot;: 5512, &quot;response_format&quot;: &quot;pcm&quot;,</text>
+<text x="920" y="420" font-size="12" fill="#222222">  &quot;instrument&quot;: &quot;speak-in&quot; }</text>
+<rect x="1194" y="474" width="98" height="26" rx="13" fill="#ffffff" stroke="#444444"/>
+<text x="1243" y="491.3" font-size="12" text-anchor="middle" fill="#222222">Copy params</text>
+<rect x="892" y="536" width="416" height="140" rx="4" fill="#ffffff" stroke="#444444"/>
+<text x="908" y="562" font-size="14" font-weight="700" fill="#222222">Derived clips</text>
+<text x="908" y="590" font-size="14" fill="#444444">None yet. Clips made from this one appear here.</text>
+<circle cx="93" cy="159" r="9" fill="#888888"/>
+<text x="93" y="163.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<circle cx="93" cy="299" r="9" fill="#888888"/>
+<text x="93" y="303.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<circle cx="93" cy="349" r="9" fill="#888888"/>
+<text x="93" y="353.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+<circle cx="93" cy="495" r="9" fill="#888888"/>
+<text x="93" y="499.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">4</text>
+<circle cx="879" cy="119" r="9" fill="#888888"/>
+<text x="879" y="123.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">5</text>
+<circle cx="879" cy="555" r="9" fill="#888888"/>
+<text x="879" y="559.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">6</text>
+<circle cx="965" cy="27" r="9" fill="#888888"/>
+<text x="965" y="31.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">7</text>
+<rect x="0" y="900" width="1440" height="120" fill="#f2f2f2"/>
+<line x1="0" y1="900" x2="1440" y2="900" stroke="#444444"/>
+<circle cx="25" cy="918" r="9" fill="#888888"/>
+<text x="25" y="922.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<text x="42" y="922" font-size="12" fill="#222222">Large waveform (Wave | Spectrum) with a region: Crop to new clip, or instruments on the region.</text>
+<circle cx="25" cy="937" r="9" fill="#888888"/>
+<text x="25" y="941.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<text x="42" y="941" font-size="12" fill="#222222">Then… strip for this clip.</text>
+<circle cx="25" cy="956" r="9" fill="#888888"/>
+<text x="25" y="960.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+<text x="42" y="960" font-size="12" fill="#222222">“Made by”: the chain as chips; Run this on another clip… and Save as recipe… (≥2 steps).</text>
+<circle cx="25" cy="975" r="9" fill="#888888"/>
+<text x="25" y="979.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">4</text>
+<text x="42" y="979" font-size="12" fill="#222222">Notes: each note is text material with its own Then… strip; speakers rename here.</text>
+<circle cx="25" cy="994" r="9" fill="#888888"/>
+<text x="25" y="998.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">5</text>
+<text x="42" y="998" font-size="12" fill="#222222">Provenance: route, params JSON (copy), seed, voice, TTFA, finish reason, source clips.</text>
+<circle cx="741" cy="918" r="9" fill="#888888"/>
+<text x="741" y="922.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">6</text>
+<text x="758" y="922" font-size="12" fill="#222222">Derived clips: every clip whose sources include this one.</text>
+<circle cx="741" cy="937" r="9" fill="#888888"/>
+<text x="741" y="941.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">7</text>
+<text x="758" y="941" font-size="12" fill="#222222">Remix opens the originating workspace prefilled with a locked seed.</text>
+<rect x="0.5" y="0.5" width="1439" height="1019" fill="none" stroke="#444444"/>
+</svg>

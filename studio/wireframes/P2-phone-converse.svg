@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="964" viewBox="0 0 390 964" font-family="sans-serif">
+<rect x="0" y="0" width="390" height="964" fill="#ffffff"/>
+<rect x="0" y="0" width="390" height="56" rx="0" fill="#f2f2f2"/>
+<line x1="0" y1="56" x2="390" y2="56" stroke="#444444"/>
+<g transform="translate(16 20) scale(0.09820000000000001)">
+<path d="M52 12L48 0L112 29L176 0L172.5 12L132 31.5C119.834 38.4119 115.001 47.0057 112 58C109.023 46.9907 103.919 38.5163 92 31.5L52 12Z" fill="#222222"/>
+<path d="M28 54L24 42L112 82L200 42L196 54L132 84.5C120.163 91.4503 114.998 99.9976 112 111C108.997 100.003 103.724 91.4982 92 84.5L28 54Z" fill="#222222"/>
+<path d="M0 84L112 135L224 84L220 96L132 137.5C121 144 115.007 153.012 112 164C109 153 103 143 92 137.5L4 96L0 84Z" fill="#222222"/>
+</g>
+<text x="48" y="35" font-size="18" fill="#222222">Converse</text>
+<circle cx="326" cy="29" r="5" fill="#222222"/>
+<text x="338" y="33" font-size="12" fill="#222222">Ready</text>
+<rect x="0" y="740" width="390" height="48" rx="0" fill="#f2f2f2"/>
+<line x1="0" y1="740" x2="390" y2="740" stroke="#444444"/>
+<circle cx="22" cy="764" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="22" y="768" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">▶</text>
+<text x="42" y="768" font-size="12" fill="#222222">Okay, here's the plan… · French</text>
+<rect x="42" y="776" width="320" height="2" rx="0" fill="#bdbdbd"/>
+<rect x="42" y="776" width="96" height="2" rx="0" fill="#222222"/>
+<rect x="0" y="788" width="390" height="56" rx="0" fill="#f2f2f2"/>
+<line x1="0" y1="788" x2="390" y2="788" stroke="#444444"/>
+<circle cx="39" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="39" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sp</text>
+<text x="39" y="836" font-size="12" text-anchor="middle" fill="#222222">Speak</text>
+<rect x="93" y="792" width="48" height="28" rx="14" fill="#e0e0e0"/>
+<circle cx="117" cy="806" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="117" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Cv</text>
+<text x="117" y="836" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Converse</text>
+<circle cx="195" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="195" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Ls</text>
+<text x="195" y="836" font-size="12" text-anchor="middle" fill="#222222">Listen</text>
+<circle cx="273" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="273" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sh</text>
+<text x="273" y="836" font-size="12" text-anchor="middle" fill="#222222">Shelf</text>
+<circle cx="351" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="351" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">⋯</text>
+<text x="351" y="836" font-size="12" text-anchor="middle" fill="#222222">More</text>
+<text x="16" y="84" font-size="14" fill="#444444">You said: Drift! I like Drift.</text>
+<text x="16" y="110" font-size="14" fill="#222222">Drift is a great pick. It's short and calm, and…</text>
+<circle cx="195" cy="300" r="117" fill="#f2f2f2" stroke="#bdbdbd"/>
+<circle cx="195" cy="300" r="96" fill="#e0e0e0" stroke="#bdbdbd" stroke-dasharray="4 3"/>
+<circle cx="195" cy="300" r="74" fill="#bdbdbd"/>
+<text x="195" y="456" font-size="24" text-anchor="middle" fill="#222222">Speaking</text>
+<rect x="67.5" y="474" width="255" height="32" rx="16" fill="#e0e0e0"/>
+<rect x="69.5" y="476" width="97" height="28" rx="14" fill="#ffffff" stroke="#444444"/>
+<text x="118" y="494.3" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Hands-free</text>
+<text x="216.5" y="494.3" font-size="12" text-anchor="middle" fill="#444444">Hold to talk</text>
+<text x="293.5" y="494.3" font-size="12" text-anchor="middle" fill="#444444">Type</text>
+<circle cx="195" cy="570" r="36" fill="#ffffff" stroke="#444444"/>
+<text x="195" y="575" font-size="14" font-weight="700" text-anchor="middle" fill="#222222">Mic</text>
+<circle cx="26" cy="690" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="26" y="694" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">+</text>
+<rect x="48" y="670" width="260" height="44" rx="4" fill="#ffffff" stroke="#444444"/>
+<text x="60" y="697" font-size="14" fill="#888888">Type a message</text>
+<rect x="318" y="670" width="56" height="44" rx="22" fill="#ffffff" stroke="#444444"/>
+<text x="346" y="697" font-size="14" text-anchor="middle" fill="#222222">Send</text>
+<circle cx="361" cy="93" r="9" fill="#888888"/>
+<text x="361" y="97.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<circle cx="339" cy="195" r="9" fill="#888888"/>
+<text x="339" y="199.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<circle cx="269" cy="561" r="9" fill="#888888"/>
+<text x="269" y="565.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+<rect x="0" y="844" width="390" height="120" fill="#f2f2f2"/>
+<line x1="0" y1="844" x2="390" y2="844" stroke="#444444"/>
+<circle cx="25" cy="862" r="9" fill="#888888"/>
+<text x="25" y="866.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<text x="42" y="866" font-size="12" fill="#222222">The latest turns stay readable above the Orb.</text>
+<circle cx="25" cy="881" r="9" fill="#888888"/>
+<text x="25" y="885.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<text x="42" y="885" font-size="12" fill="#222222">Orb 60% of the width, centered; state label below.</text>
+<circle cx="25" cy="900" r="9" fill="#888888"/>
+<text x="25" y="904.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+<text x="42" y="904" font-size="12" fill="#222222">72 px mic button; composer stays visible.</text>
+<rect x="0.5" y="0.5" width="389" height="963" fill="none" stroke="#444444"/>
+</svg>

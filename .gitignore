@@ -1,0 +1,26 @@
+# cache
+__pycache__/
+*.py[cod]
+.pytest_cache
+.ruff_cache
+
+# installed packages
+*.egg-info/
+build/
+dist/
+!/studio/dist/
+
+# virtual environment
+.venv*/
+
+# checkpoints and converted artifacts (python -m zonos3.convert writes them outside the repository)
+/0000*/
+*.safetensors
+
+# scratch
+/.scratch/
+
+# studio (Node)
+node_modules/
+/studio/test-results/
+/studio/playwright-report/

@@ -1,0 +1,36 @@
+# Every pull request and push to main: CPU unit tests (GitHub runners have no GPU).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.9.17"
+          enable-cache: true
+      - name: Install
+        run: uv venv --python 3.12 && uv pip install -e ".[server,dev,oracle]"
+      - name: Fetch the tokenizer the tests use
+        run: |
+          .venv/bin/python -c '
+          from huggingface_hub import hf_hub_download
+          import shutil, os
+          src = hf_hub_download("Zyphra/ZONOS3-Small", "zonos3/tokenizer.json")
+          shutil.copyfile(src, os.path.join(os.environ["RUNNER_TEMP"], "tokenizer.json"))
+          '
+      - name: CPU tests
+        env:
+          ZONOS3_TOKENIZER: ${{ runner.temp }}/tokenizer.json
+        run: .venv/bin/python -m pytest -q -m "not gpu and not full" tests

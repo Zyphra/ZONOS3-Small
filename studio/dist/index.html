@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <title>Zonos3 Studio</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 224 164'%3E%3Cg fill='%23e7620f'%3E%3Cpath d='M52 12L48 0L112 29L176 0L172.5 12L132 31.5C119.834 38.4119 115.001 47.0057 112 58C109.023 46.9907 103.919 38.5163 92 31.5L52 12Z'/%3E%3Cpath d='M28 54L24 42L112 82L200 42L196 54L132 84.5C120.163 91.4503 114.998 99.9976 112 111C108.997 100.003 103.724 91.4982 92 84.5L28 54Z'/%3E%3Cpath d='M0 84L112 135L224 84L220 96L132 137.5C121 144 115.007 153.012 112 164C109 153 103 143 92 137.5L4 96L0 84Z'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <script>
+      (function () {
+        var pref = 'system';
+        try {
+          pref = localStorage.getItem('zs.theme') || 'system';
+        } catch (e) {}
+        var theme = pref === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : pref;
+        document.documentElement.setAttribute('data-theme', theme);
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'light' ? '#f4f4f2' : '#0a0a0a');
+      })();
+    </script>
+    <script type="module" crossorigin src="/assets/index-hqTbQ5fm.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-SxeUGlxv.css">
+  </head>
+  <body>
+    <div id="app"></div>
+  </body>
+</html>

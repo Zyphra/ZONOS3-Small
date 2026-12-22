@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="964" viewBox="0 0 390 964" font-family="sans-serif">
+<rect x="0" y="0" width="390" height="964" fill="#ffffff"/>
+<rect x="0" y="0" width="390" height="56" rx="0" fill="#f2f2f2"/>
+<line x1="0" y1="56" x2="390" y2="56" stroke="#444444"/>
+<g transform="translate(16 20) scale(0.09820000000000001)">
+<path d="M52 12L48 0L112 29L176 0L172.5 12L132 31.5C119.834 38.4119 115.001 47.0057 112 58C109.023 46.9907 103.919 38.5163 92 31.5L52 12Z" fill="#222222"/>
+<path d="M28 54L24 42L112 82L200 42L196 54L132 84.5C120.163 91.4503 114.998 99.9976 112 111C108.997 100.003 103.724 91.4982 92 84.5L28 54Z" fill="#222222"/>
+<path d="M0 84L112 135L224 84L220 96L132 137.5C121 144 115.007 153.012 112 164C109 153 103 143 92 137.5L4 96L0 84Z" fill="#222222"/>
+</g>
+<text x="48" y="35" font-size="18" fill="#222222">Shelf</text>
+<circle cx="326" cy="29" r="5" fill="#222222"/>
+<text x="338" y="33" font-size="12" fill="#222222">Ready</text>
+<rect x="0" y="740" width="390" height="48" rx="0" fill="#f2f2f2"/>
+<line x1="0" y1="740" x2="390" y2="740" stroke="#444444"/>
+<circle cx="22" cy="764" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="22" y="768" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">▶</text>
+<text x="42" y="768" font-size="12" fill="#222222">Okay, here's the plan… · French</text>
+<rect x="42" y="776" width="320" height="2" rx="0" fill="#bdbdbd"/>
+<rect x="42" y="776" width="96" height="2" rx="0" fill="#222222"/>
+<rect x="0" y="788" width="390" height="56" rx="0" fill="#f2f2f2"/>
+<line x1="0" y1="788" x2="390" y2="788" stroke="#444444"/>
+<circle cx="39" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="39" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sp</text>
+<text x="39" y="836" font-size="12" text-anchor="middle" fill="#222222">Speak</text>
+<circle cx="117" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="117" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Cv</text>
+<text x="117" y="836" font-size="12" text-anchor="middle" fill="#222222">Converse</text>
+<circle cx="195" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="195" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Ls</text>
+<text x="195" y="836" font-size="12" text-anchor="middle" fill="#222222">Listen</text>
+<rect x="249" y="792" width="48" height="28" rx="14" fill="#e0e0e0"/>
+<circle cx="273" cy="806" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="273" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sh</text>
+<text x="273" y="836" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Shelf</text>
+<circle cx="351" cy="806" r="10" fill="#f2f2f2" stroke="#444444"/>
+<text x="351" y="810" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">⋯</text>
+<text x="351" y="836" font-size="12" text-anchor="middle" fill="#222222">More</text>
+<rect x="16" y="68" width="358" height="40" rx="4" fill="#ffffff" stroke="#444444"/>
+<text x="28" y="93" font-size="14" fill="#888888">Search clips, transcripts, prompts</text>
+<rect x="16" y="118" width="148" height="32" rx="16" fill="#e0e0e0"/>
+<rect x="18" y="120" width="69" height="28" rx="14" fill="#ffffff" stroke="#444444"/>
+<text x="52.5" y="138.3" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Recent</text>
+<text x="124.5" y="138.3" font-size="12" text-anchor="middle" fill="#444444">Lineage</text>
+<rect x="16" y="160" width="38" height="24" rx="12" fill="#bdbdbd" stroke="#888888"/>
+<text x="35" y="176" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">All</text>
+<rect x="60" y="160" width="65" height="24" rx="12" fill="#f2f2f2" stroke="#888888"/>
+<text x="92.5" y="176" font-size="12" text-anchor="middle" fill="#222222">Speech</text>
+<rect x="131" y="160" width="88" height="24" rx="12" fill="#f2f2f2" stroke="#888888"/>
+<text x="175" y="176" font-size="12" text-anchor="middle" fill="#222222">Recordings</text>
+<rect x="225" y="160" width="69" height="24" rx="12" fill="#f2f2f2" stroke="#888888"/>
+<text x="259.5" y="176" font-size="12" text-anchor="middle" fill="#222222">Uploads</text>
+<rect x="300" y="160" width="65" height="24" rx="12" fill="#f2f2f2" stroke="#888888"/>
+<text x="332.5" y="176" font-size="12" text-anchor="middle" fill="#222222">Sounds</text>
+<rect x="16" y="190" width="106" height="24" rx="12" fill="#f2f2f2" stroke="#888888"/>
+<text x="69" y="206" font-size="12" text-anchor="middle" fill="#222222">Conversations</text>
+<rect x="16" y="224" width="358" height="92" rx="4" fill="#ffffff" stroke="#444444"/>
+<circle cx="36" cy="244" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="36" y="248" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sp</text>
+<text x="54" y="249" font-size="14" fill="#222222">Okay, here's the plan… · French</text>
+<text x="362" y="249" font-size="14" font-weight="700" text-anchor="end" fill="#222222">⋯</text>
+<text x="54" y="267" font-size="12" fill="#444444">Speech · 6.8 s · 2 min ago</text>
+<circle cx="36" cy="292" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="36" y="296" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">▶</text>
+<polyline points="54,283.7 57,297.7 60,285.8 63.1,298.1 66.1,286.2 69.1,298.4 72.1,287.4 75.1,298 78.2,285.5 81.2,300.3 84.2,283.7 87.2,296.9 90.2,286.9 93.3,298.4 96.3,285.9 99.3,299.6 102.3,284.1 105.3,298.7 108.4,282.7 111.4,302.2 114.4,285.7 117.4,300.2 120.4,286.5 123.5,299.9 126.5,283.3 129.5,298.7 132.5,284.2 135.5,300.3 138.5,286.2 141.6,300.5 144.6,280 147.6,297.4 150.6,285.9 153.6,298.6 156.7,282.8 159.7,299.5 162.7,283.3 165.7,298.2 168.7,280.9 171.8,299 174.8,286.2 177.8,301 180.8,286.9 183.8,299.7 186.9,283.2 189.9,301.2 192.9,283.3 195.9,301.6 198.9,285.6 202,298.4 205,287.4 208,296.5 211,287.7 214,297.4 217.1,284.2 220.1,296.5 223.1,285.2 226.1,296.5 229.1,286.7 232.2,301 235.2,284.4 238.2,301.2 241.2,286.4 244.2,299.1 247.3,285.9 250.3,299.9 253.3,286.5 256.3,300.9 259.3,285.4 262.4,300 265.4,285.4 268.4,298.6 271.4,284.2 274.4,298.9 277.5,287.4 280.5,296.8 283.5,286.6 286.5,295.9 289.5,287.1 292.5,297.8 295.6,285.5 298.6,297.3 301.6,287 304.6,297.2 307.6,285.3 310.7,299.3 313.7,284.6 316.7,300.8 319.7,282.9 322.7,297.4 325.8,286.9 328.8,298.4 331.8,283.1 334.8,302.5 337.8,285.5 340.9,300.4 343.9,284.8 346.9,299.9 349.9,283.1 352.9,301.8 356,283.5 359,301.9 362,284.6" fill="none" stroke="#444444"/>
+<rect x="16" y="324" width="358" height="92" rx="4" fill="#ffffff" stroke="#444444"/>
+<circle cx="36" cy="344" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="36" y="348" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sp</text>
+<text x="54" y="349" font-size="14" fill="#222222">Okay, here's the plan…</text>
+<text x="362" y="349" font-size="14" font-weight="700" text-anchor="end" fill="#222222">⋯</text>
+<text x="54" y="367" font-size="12" fill="#444444">Speech · 6.2 s · 5 min ago</text>
+<circle cx="36" cy="392" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="36" y="396" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">▶</text>
+<polyline points="54,382.2 57,397.4 60,385.6 63.1,397.5 66.1,384.9 69.1,398.7 72.1,386 75.1,397.4 78.2,387.4 81.2,398.7 84.2,383.1 87.2,398.3 90.2,384.4 93.3,396.8 96.3,387.2 99.3,396.8 102.3,386.8 105.3,397 108.4,387.2 111.4,400.3 114.4,385.4 117.4,400.7 120.4,383.5 123.5,400 126.5,386.8 129.5,400.6 132.5,381.2 135.5,400.3 138.5,386.9 141.6,400.1 144.6,386.3 147.6,399.5 150.6,386.4 153.6,400.5 156.7,384.8 159.7,398.2 162.7,385.5 165.7,399.1 168.7,384 171.8,397.8 174.8,386.3 177.8,397.1 180.8,386.8 183.8,395.8 186.9,388 189.9,396.1 192.9,387.4 195.9,398.6 198.9,387.9 202,397.4 205,384.4 208,397.3 211,387.1 214,398.6 217.1,386.6 220.1,396.4 223.1,386.9 226.1,397.1 229.1,385.8 232.2,398.8 235.2,387.6 238.2,396.6 241.2,387.3 244.2,397.5 247.3,387 250.3,398 253.3,385.6 256.3,400.8 259.3,383.7 262.4,400.1 265.4,383.9 268.4,400.8 271.4,384.1 274.4,398.6 277.5,383.5 280.5,399.8 283.5,385.4 286.5,401.2 289.5,385.3 292.5,398.8 295.6,385.8 298.6,398.1 301.6,386.1 304.6,397.4 307.6,381.7 310.7,399.3 313.7,384.9 316.7,396.8 319.7,385.5 322.7,398.4 325.8,387.1 328.8,401.3 331.8,384.5 334.8,400.6 337.8,383.3 340.9,399.1 343.9,386 346.9,398.4 349.9,386.1 352.9,397.1 356,387.4 359,398.5 362,386.5" fill="none" stroke="#444444"/>
+<rect x="16" y="424" width="358" height="92" rx="4" fill="#ffffff" stroke="#444444"/>
+<circle cx="36" cy="444" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="36" y="448" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Sn</text>
+<text x="54" y="449" font-size="14" fill="#222222">Rain on a tin roof</text>
+<text x="362" y="449" font-size="14" font-weight="700" text-anchor="end" fill="#222222">⋯</text>
+<text x="54" y="467" font-size="12" fill="#444444">Sound · 8.0 s · 12 min ago</text>
+<circle cx="36" cy="492" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="36" y="496" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">▶</text>
+<polyline points="54,484.2 57,497.6 60,482.1 63.1,500 66.1,484.2 69.1,499 72.1,486.1 75.1,498.3 78.2,483.9 81.2,498 84.2,484.5 87.2,496.2 90.2,486.6 93.3,499.2 96.3,484.8 99.3,499.4 102.3,484.7 105.3,498.4 108.4,486.7 111.4,498.1 114.4,485.7 117.4,498.4 120.4,485.8 123.5,499.9 126.5,481.7 129.5,502.6 132.5,482 135.5,498.5 138.5,485.7 141.6,498.1 144.6,487 147.6,498.8 150.6,484.6 153.6,498.8 156.7,485.7 159.7,496.6 162.7,487.8 165.7,496 168.7,487.9 171.8,496.4 174.8,488.5 177.8,498 180.8,484 183.8,500.2 186.9,483.9 189.9,501 192.9,484.5 195.9,498.7 198.9,484.3 202,499.5 205,485 208,499.8 211,483.4 214,501.4 217.1,485.7 220.1,499 223.1,483.9 226.1,499.1 229.1,485.2 232.2,498.2 235.2,487.3 238.2,497.9 241.2,487.5 244.2,496.9 247.3,487.9 250.3,498.1 253.3,484.1 256.3,498.9 259.3,486.1 262.4,497.7 265.4,486.4 268.4,499.9 271.4,485.2 274.4,498.8 277.5,484.8 280.5,500.7 283.5,484.9 286.5,499 289.5,486 292.5,498.2 295.6,485.7 298.6,500 301.6,486.8 304.6,497.4 307.6,485.2 310.7,499.2 313.7,484.5 316.7,499 319.7,486.2 322.7,498.2 325.8,483.7 328.8,499.5 331.8,485 334.8,500.9 337.8,482.6 340.9,499.6 343.9,485.6 346.9,497.5 349.9,483.5 352.9,497.2 356,485.5 359,498.2 362,482" fill="none" stroke="#444444"/>
+<rect x="16" y="524" width="358" height="92" rx="4" fill="#e0e0e0" stroke="#444444"/>
+<circle cx="36" cy="544" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="36" y="548" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">Up</text>
+<text x="54" y="549" font-size="14" fill="#222222">Team sync</text>
+<text x="362" y="549" font-size="14" font-weight="700" text-anchor="end" fill="#222222">⋯</text>
+<text x="54" y="567" font-size="12" fill="#444444">Upload · 4:12 · 1 h ago</text>
+<circle cx="36" cy="592" r="10" fill="#ffffff" stroke="#444444"/>
+<text x="36" y="596" font-size="12" font-weight="700" text-anchor="middle" fill="#222222">▶</text>
+<polyline points="54,582.7 57,601.1 60,586.5 63.1,601.7 66.1,583.7 69.1,599 72.1,584.4 75.1,598.2 78.2,587.5 81.2,595.8 84.2,584.6 87.2,597.2 90.2,586.9 93.3,597.5 96.3,584.5 99.3,599.2 102.3,582.4 105.3,600.5 108.4,585.6 111.4,599.3 114.4,586.6 117.4,596.1 120.4,586.6 123.5,598.6 126.5,585.5 129.5,597.3 132.5,586.5 135.5,596.5 138.5,586.2 141.6,599.3 144.6,584.8 147.6,602.3 150.6,584 153.6,599.9 156.7,584.5 159.7,600.7 162.7,582.7 165.7,600 168.7,585.5 171.8,598 174.8,585.1 177.8,599.5 180.8,582.5 183.8,599.6 186.9,586.2 189.9,598.3 192.9,586.1 195.9,597.2 198.9,583.6 202,602.3 205,584.2 208,599.4 211,584.5 214,598 217.1,583.9 220.1,598.4 223.1,584.3 226.1,599.5 229.1,587.1 232.2,598.4 235.2,584.1 238.2,598.5 241.2,584.2 244.2,598.4 247.3,586.2 250.3,599.9 253.3,583 256.3,599.6 259.3,585.7 262.4,600.3 265.4,582.4 268.4,598.7 271.4,586.8 274.4,600.3 277.5,585.8 280.5,597.7 283.5,581.3 286.5,599.2 289.5,585 292.5,603.1 295.6,582.5 298.6,603.5 301.6,583.3 304.6,598.8 307.6,583.1 310.7,598.5 313.7,586.5 316.7,596.8 319.7,587.1 322.7,599 325.8,587 328.8,597.4 331.8,584.5 334.8,600.9 337.8,582.7 340.9,597.5 343.9,584.3 346.9,597.4 349.9,586.4 352.9,600.4 356,585.7 359,599.5 362,584.4" fill="none" stroke="#444444"/>
+<rect x="0" y="0" width="390" height="844" rx="0" fill="#222222" opacity="0.35"/>
+<rect x="0" y="324" width="390" height="520" rx="16" fill="#ffffff" stroke="#444444"/>
+<rect x="175" y="332" width="40" height="4" rx="2" fill="#bdbdbd"/>
+<text x="20" y="366" font-size="18" fill="#222222">Team sync</text>
+<text x="370" y="366" font-size="12" text-anchor="end" fill="#444444">Upload · 4:12</text>
+<line x1="20" y1="380" x2="370" y2="380" stroke="#e0e0e0"/>
+<text x="20" y="406" font-size="14" fill="#222222">Play</text>
+<line x1="20" y1="420" x2="370" y2="420" stroke="#e0e0e0"/>
+<text x="20" y="446" font-size="14" fill="#222222">Download WAV</text>
+<line x1="20" y1="460" x2="370" y2="460" stroke="#e0e0e0"/>
+<text x="20" y="486" font-size="14" fill="#222222">Rename</text>
+<line x1="20" y1="500" x2="370" y2="500" stroke="#e0e0e0"/>
+<text x="20" y="526" font-size="14" fill="#222222">Open</text>
+<line x1="20" y1="540" x2="370" y2="540" stroke="#e0e0e0"/>
+<text x="20" y="566" font-size="14" fill="#222222">Transcribe</text>
+<line x1="20" y1="580" x2="370" y2="580" stroke="#e0e0e0"/>
+<text x="20" y="606" font-size="14" fill="#222222">Translate…</text>
+<line x1="20" y1="620" x2="370" y2="620" stroke="#e0e0e0"/>
+<text x="20" y="646" font-size="14" fill="#222222">Describe</text>
+<line x1="20" y1="660" x2="370" y2="660" stroke="#e0e0e0"/>
+<text x="20" y="686" font-size="14" fill="#222222">Ask…</text>
+<line x1="20" y1="700" x2="370" y2="700" stroke="#e0e0e0"/>
+<text x="20" y="726" font-size="14" fill="#222222">Speak translation in this voice…</text>
+<line x1="20" y1="740" x2="370" y2="740" stroke="#e0e0e0"/>
+<text x="20" y="766" font-size="14" fill="#222222">Continue…</text>
+<line x1="20" y1="780" x2="370" y2="780" stroke="#e0e0e0"/>
+<text x="20" y="806" font-size="14" fill="#222222">Sound like this</text>
+<text x="195" y="834" font-size="12" text-anchor="middle" fill="#444444">Scroll for Match delivery … Re-speak, Recipes, Delete</text>
+<circle cx="361" cy="133" r="9" fill="#888888"/>
+<text x="361" y="137.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<circle cx="361" cy="339" r="9" fill="#888888"/>
+<text x="361" y="343.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<rect x="0" y="844" width="390" height="120" fill="#f2f2f2"/>
+<line x1="0" y1="844" x2="390" y2="844" stroke="#444444"/>
+<circle cx="25" cy="862" r="9" fill="#888888"/>
+<text x="25" y="866.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<text x="42" y="866" font-size="12" fill="#222222">#/shelf full screen: search, Recent | Lineage, filters.</text>
+<circle cx="25" cy="881" r="9" fill="#888888"/>
+<text x="25" y="885.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<text x="42" y="885" font-size="12" fill="#222222">Long-press a card: its menu as a sheet (44 px rows),</text>
+<text x="42" y="904" font-size="12" fill="#222222">the same items as desktop.</text>
+<rect x="0.5" y="0.5" width="389" height="963" fill="none" stroke="#444444"/>
+</svg>

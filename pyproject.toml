@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zonos3"
+version = "0.1.0"
+description = "Inference engine and server for Zonos3-Small (speech, audio and text LM) on NVIDIA Hopper"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "torch==2.11.0",
+    "nvidia-cutlass-dsl==4.8.0",
+    "cuda-bindings>=12.8,<13",
+    "apache-tvm-ffi>=0.1.12,<0.2",
+    "quack-kernels==0.6.5",
+    "flash-attn-4==4.0.0b28",
+    "huggingface-hub>=0.34,<1.0",
+    "zyphra-textnorm==0.3.2",
+]
+
+[project.optional-dependencies]
+server = ["fastapi>=0.115", "uvicorn>=0.30", "websockets>=13", "python-multipart>=0.0.9", "av>=13"]
+convert = ["transformers>=4.57,<5", "numpy"]
+dev = ["pytest>=8", "tokenizers==0.22.2", "httpx>=0.27"]
+oracle = ["numpy", "transformers>=4.57,<5", "torchaudio==2.11.0"]
+
+[project.scripts]
+zonos3-serve = "zonos3.serve:main"
+
+[tool.setuptools.packages.find]
+include = ["zonos3*"]
+
+[tool.setuptools.package-data]
+zonos3 = ["kernels/*.json"]
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+torchaudio = { index = "pytorch-cu128" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: needs an SM90 device",
+    "full: needs the converted full-size artifact",
+]
