@@ -147,7 +147,7 @@ def _config(d: dict) -> bytes:
     return (json.dumps(d, indent=2, sort_keys=True) + "\n").encode()
 
 
-def processor_files(tokenizer_json: bytes, codec: str = CODEC) -> dict[str, bytes]:
+def processor_files(tokenizer_json: bytes, codec: str = CODEC, *, refcomp_x_asr: int | None = None) -> dict[str, bytes]:
     """The processor and tokenizer files of a Transformers checkpoint directory, from the training `tokenizer.json`;
     `codec` is the Hub repo of the ZAC-1 audio tokenizer (its default revision is loaded)."""
     d = json.loads(tokenizer_json)
@@ -168,7 +168,8 @@ def processor_files(tokenizer_json: bytes, codec: str = CODEC) -> dict[str, byte
             "pair": [{"Sequence": {"id": "A", "type_id": 0}}, {"Sequence": {"id": "B", "type_id": 1}}],
             "special_tokens": {t: {"id": t, "ids": [i], "tokens": [t]} for i, t in ((BOS, bos), (EOS, eos))}}
     hf = {**d, "added_tokens": added, "post_processor": post, "model": {**model, "vocab": vocab}}
-    processor = {**PROCESSOR, "feature_extractor": FEATURE_EXTRACTOR,
+    processor = {**PROCESSOR, **({"refcomp_x_asr": int(refcomp_x_asr)} if refcomp_x_asr is not None else {}),
+                 "feature_extractor": FEATURE_EXTRACTOR,
                  "audio_tokenizer": {"audio_tokenizer_class": "ZacModel", "audio_tokenizer_name_or_path": codec}}
     return {
         "chat_template.jinja": CHAT_TEMPLATE.encode(),

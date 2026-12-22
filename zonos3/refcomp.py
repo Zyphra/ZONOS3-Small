@@ -227,8 +227,11 @@ class RefcompEncoder:
 @torch.no_grad()
 def refcomp_rows(weights: Weights, segments: Sequence[tuple[torch.Tensor, int]], cfg, device,
                  dtype: torch.dtype = torch.bfloat16, rope: torch.Tensor | None = None) -> torch.Tensor:
-    """Reference rows [G, dim] for context segments ``[(codes [F, 10], x), ...]`` in order:
-    ``refcomp_projection(group_frames(z, fi, X)) + refcomp_transformer(z, cu, fi)`` with z the bf16-rounded latents."""
+    """Reference rows [G, dim] for context segments ``[(codes_or_latents, x), ...]`` in order:
+    ``refcomp_projection(group_frames(z, fi, X)) + refcomp_transformer(z, cu, fi)`` with z the bf16-rounded latents.
+
+    Integer segments ``[F, 10]`` are ZAC-1 codec codes passed through the frozen dequantizer; floating-point segments
+    ``[F, latent_dim]`` are wave-encoder latents and bypass the dequantizer."""
     get = _getter(weights)
     X = int(cfg.refcomp_x)
     dim = get("proj.weight").shape[0]
@@ -237,9 +240,22 @@ def refcomp_rows(weights: Weights, segments: Sequence[tuple[torch.Tensor, int]],
     lengths = [int(c.shape[0]) for c, _ in segments]
     cu = torch.tensor([0, *torch.tensor(lengths).cumsum(0).tolist()], dtype=torch.long, device=device)
     fi = frame_index_mixed(lengths, [x for _, x in segments], X).to(device)
-    deq = RefcompDequantizer.from_weights(weights, device)
-    codes = torch.cat([c.to(device=device, dtype=torch.long) for c, _ in segments])
-    z = deq.latents(codes, cu).to(torch.bfloat16).to(dtype)
+    if all(c.is_floating_point() for c, _ in segments):
+        z = torch.cat([c.to(device=device, dtype=torch.bfloat16) for c, _ in segments]).to(dtype)
+    elif not any(c.is_floating_point() for c, _ in segments):
+        deq = RefcompDequantizer.from_weights(weights, device)
+        codes = torch.cat([c.to(device=device, dtype=torch.long) for c, _ in segments])
+        z = deq.latents(codes, cu).to(torch.bfloat16).to(dtype)
+    else:
+        deq = RefcompDequantizer.from_weights(weights, device)
+        parts = []
+        for c, _ in segments:
+            if c.is_floating_point():
+                parts.append(c.to(device=device, dtype=torch.bfloat16).to(dtype))
+            else:
+                seg_cu = torch.tensor([0, int(c.shape[0])], dtype=torch.long, device=device)
+                parts.append(deq.latents(c.to(device=device, dtype=torch.long), seg_cu).to(torch.bfloat16).to(dtype))
+        z = torch.cat(parts)
     if rope is None:
         rope = rope_table(cfg.head_dim, cfg.max_seqlen, cfg.rope_theta, device=device)
     proj = F.linear(group_frames(z, fi, X), get("proj.weight").to(device=device, dtype=dtype),

@@ -83,8 +83,10 @@ def hf_config(model: dict) -> dict:
         "refcomp_enc_layers": cfg.refcomp_enc_layers,
         "refcomp_enc_head_dim": cfg.refcomp_enc_head_dim,
         "refcomp_enc_ffn": cfg.refcomp_enc_ffn,
-        # engine-only: reference frames kept per TTS prompt (no fork field; Transformers keeps unknown keys)
+        # engine-only: reference frames per prompt row and optional wave encoder (Transformers keeps unknown keys)
         "refcomp_x_tts": cfg.refcomp_x_tts,
+        **({"refcomp_x_asr": cfg.refcomp_x_asr} if cfg.refcomp_x_asr is not None else {}),
+        **({"wave_encoder": cfg.wave_encoder} if cfg.wave_encoder is not None else {}),
     }
 
 
@@ -124,9 +126,11 @@ def training_model(conf: dict) -> dict:
         "semantic_codebook_loss_weight": conf.get("semantic_codebook_loss_weight", 3.0),
         "text_loss_weight": conf.get("text_loss_weight", 12.0),
         "refcomp_x": conf["refcomp_x"], "refcomp_x_tts": conf.get("refcomp_x_tts", 2),
+        "refcomp_x_asr": conf.get("refcomp_x_asr"),
         "refcomp_latent_dim": conf["refcomp_latent_dim"], "refcomp_encoder": conf.get("refcomp_encoder", "transformer"),
         "refcomp_enc_dim": conf["refcomp_enc_dim"], "refcomp_enc_layers": conf["refcomp_enc_layers"],
         "refcomp_enc_head_dim": conf["refcomp_enc_head_dim"], "refcomp_enc_ffn": conf.get("refcomp_enc_ffn", 0),
+        "wave_encoder": conf.get("wave_encoder"),
         "context_codebooks": conf["context_codebooks"], "text_vocab": conf["text_pad_token_id"],
         "speaker_enabled": conf.get("speaker_enabled", False),
         "speaker_embedding_dim": conf.get("speaker_embedding_size", 256),

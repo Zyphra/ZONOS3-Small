@@ -56,7 +56,8 @@ MAX_FAILED_PASSES = 20                # LM or codec passes failing in a row that
 # ------------------------------------------------------------------------------------------------- public types
 @dataclass
 class Voice:
-    """A speaker reference: codec codes (int16 [F, 10] @ 15 fps) and an optional transcript."""
+    """A speaker reference: codec codes (int16 [F, 10] @ 15 fps) or wave-encoder latents (float32 [F, D] @ 15 fps),
+    and an optional transcript."""
 
     codes: torch.Tensor
     transcript: str | None = None
@@ -67,7 +68,8 @@ class Voice:
 
     def save(self, path: str | Path) -> None:
         meta = {"transcript": self.transcript} if self.transcript is not None else {}
-        safetensors.write(path, {"codes": self.codes.to(torch.int16).contiguous()}, meta)
+        t = self.codes.to(torch.float32) if self.codes.is_floating_point() else self.codes.to(torch.int16)
+        safetensors.write(path, {"codes": t.contiguous()}, meta)
 
     @classmethod
     def load(cls, path: str | Path) -> "Voice":
@@ -164,11 +166,12 @@ def _mirror_tail(wave: torch.Tensor, n: int) -> torch.Tensor:
 
 
 def _key(tokens: torch.Tensor, ctx: Sequence) -> str:
-    """Prefix-cache key: sha256 over the prompt rows and every reference's codes and compression."""
+    """Prefix-cache key: sha256 over the prompt rows and every reference's codes/latents and compression."""
     h = hashlib.sha256(_tensor_bytes(tokens.to(torch.int64)))
     for seg in ctx:
         h.update(f"{seg.row}:{seg.rows}:{seg.x}".encode())
-        h.update(_tensor_bytes(seg.codes.to(torch.int16)))
+        t = seg.codes.to(torch.float32) if seg.codes.is_floating_point() else seg.codes.to(torch.int16)
+        h.update(_tensor_bytes(t))
     return h.hexdigest()
 
 
@@ -353,9 +356,13 @@ class Replica:
         from .refcomp import refcomp_rows
 
         dev = self.lm.first.device
-        codes = torch.zeros(4, self.engine.cfg.n_codebooks, dtype=torch.int16)
-        refcomp_rows(self.engine.refcomp_weights[dev], [(codes, 2), (codes, 8)], self.engine.cfg, dev,
-                     rope=self.lm.first.rope)
+        cfg = self.engine.cfg
+        if self.engine.has_wave_encoder:
+            dummy = torch.zeros(4, cfg.refcomp_latent_dim, dtype=torch.float32)
+        else:
+            dummy = torch.zeros(4, cfg.n_codebooks, dtype=torch.int16)
+        refcomp_rows(self.engine.refcomp_weights[dev], [(dummy, cfg.refcomp_x_tts), (dummy, cfg.x_user)],
+                     cfg, dev, rope=self.lm.first.rope)
         torch.cuda.current_stream(dev).synchronize()
 
     def _runnable(self, a: Active) -> bool:
@@ -714,9 +721,11 @@ class Engine:
         self.cfg: ModelConfig | None = None
         self.refcomp_weights: dict = {}
         self.encoder = None
+        self.wave_encoder = None
         self.tokenizer = None
         self.voices: dict[str, Voice] = {}
         self._encode_cache: collections.OrderedDict[str, torch.Tensor] = collections.OrderedDict()
+        self._context_cache: collections.OrderedDict[str, torch.Tensor] = collections.OrderedDict()
         self._frontend_lock = threading.Lock()
         self._frontend_device = None
         self._frontend_stream = None
@@ -744,6 +753,10 @@ class Engine:
         meta = json.loads((artifact / "config.json").read_text())
         eng.cfg = ModelConfig.from_params(meta["model"])
         eng.meta = meta
+        if eng.cfg.wave_encoder and not (artifact / eng.cfg.wave_encoder).is_file():
+            raise FileNotFoundError(
+                f"{artifact}: config.json specifies wave_encoder {eng.cfg.wave_encoder!r}, which is missing"
+            )
         eng.max_queue = max_queue
         if metrics is not None:
             eng.metrics = metrics
@@ -828,19 +841,30 @@ class Engine:
         for r in self.replicas:
             r.stop()
         with self._frontend_lock:
-            self.replicas, self.encoder, self.refcomp_weights = [], None, {}
+            self.replicas, self.encoder, self.wave_encoder, self.refcomp_weights = [], None, None, {}
         if self._frontend is not None:
             self._frontend.shutdown(wait=True)
         gc.collect()                # the LM and its heads reference each other
         torch.cuda.empty_cache()
 
     # ------------------------------------------------------------------------------------------- frontend
+    @property
+    def has_wave_encoder(self) -> bool:
+        return bool(self.cfg and self.cfg.wave_encoder)
+
     def _encoder(self):
         if self.encoder is None:
             from .codec.codec_encoder import Encoder
 
             self.encoder = Encoder.from_artifact(self._artifact, self._frontend_device, graphs=self._encoder_graphs)
         return self.encoder
+
+    def _wave_encoder(self):
+        if self.wave_encoder is None:
+            from .wave_encoder import load_wave_encoder
+
+            self.wave_encoder = load_wave_encoder(self._artifact / self.cfg.wave_encoder, self._frontend_device)
+        return self.wave_encoder
 
     def _on_frontend(self, fn):
         """``fn()`` on the frontend thread and stream. Every encode runs there, whatever thread calls: its cuBLAS/cuDNN
@@ -868,6 +892,8 @@ class Engine:
             enc = self._encoder()
             for frames in (*range(ENCODE_GRAPH_BUCKET_FRAMES, LANE_FRAMES, ENCODE_GRAPH_BUCKET_FRAMES), LANE_FRAMES):
                 enc.encode(torch.randn(frames * SAMPLE_RATE // FRAME_RATE, device=dev) * 0.01)
+            if self.has_wave_encoder:
+                self._wave_encoder().encode(torch.zeros(SAMPLE_RATE, device=dev))
             torch.cuda.synchronize(dev)
 
         with self._frontend_lock:
@@ -896,6 +922,32 @@ class Engine:
                 self._encode_cache.popitem(last=False)
             return codes
 
+    def encode_context(self, wave: torch.Tensor, sample_rate: int) -> torch.Tensor:
+        """Context representation of a waveform: wave-encoder latents float32 [F, D] when the checkpoint carries a
+        wave encoder, else ZAC-1 codec codes int16 [F, 10]."""
+        if not self.has_wave_encoder:
+            return self.encode(wave, sample_rate)
+        from .audio import resample
+
+        wave = torch.as_tensor(wave, dtype=torch.float32)
+        if wave.dim() == 2:
+            wave = wave.mean(0)
+        key = hashlib.sha256(_tensor_bytes(wave) + int(sample_rate).to_bytes(4, "little")).hexdigest()
+        with self._frontend_lock:
+            if self._closed:
+                raise EngineError("engine is closed")
+            latents = self._context_cache.get(key)
+            if latents is not None:
+                self._context_cache.move_to_end(key)
+                return latents
+            dev = self._frontend_device
+            latents = self._on_frontend(lambda: self._wave_encoder().encode(
+                resample(wave.to(dev, non_blocking=True), sample_rate, SAMPLE_RATE)))
+            self._context_cache[key] = latents
+            while len(self._context_cache) > 64:
+                self._context_cache.popitem(last=False)
+            return latents
+
     def voice(self, wave: torch.Tensor, sample_rate: int, transcript: str | None = None) -> Voice:
         wave = torch.as_tensor(wave, dtype=torch.float32)
         seconds = wave.shape[-1] / sample_rate
@@ -903,7 +955,7 @@ class Engine:
             raise InvalidAudio(f"reference audio is {seconds:.2f} s; at least {MIN_REFERENCE_SECONDS} s needed")
         if seconds > MAX_REFERENCE_SECONDS:
             wave = wave[..., : int(MAX_REFERENCE_SECONDS * sample_rate)]
-        return Voice(self.encode(wave, sample_rate), transcript)
+        return Voice(self.encode_context(wave, sample_rate), transcript)
 
     def register_voice(self, name: str, voice: Voice) -> None:
         """Keep ``voice`` under ``name`` and prefill + snapshot its TTS reference prefixes (plain and streamed) on
@@ -912,8 +964,8 @@ class Engine:
 
         self.voices[name] = voice
         streams = []
-        for build in (lambda: prompt.tts(self.tokenizer, "", voices=(voice,)),
-                      lambda: prompt.tts_stream(self.tokenizer, voices=(voice,))):
+        for build in (lambda: prompt.tts(self.tokenizer, "", voices=(voice,), x_tts=self.cfg.refcomp_x_tts),
+                      lambda: prompt.tts_stream(self.tokenizer, voices=(voice,), x_tts=self.cfg.refcomp_x_tts)):
             ops, _, cut = build()
             for r in self.replicas:
                 streams.append(self._prefix_only(ops[:cut], r))
@@ -1034,7 +1086,8 @@ class Engine:
         max_frames = (math.ceil(max_seconds * FRAME_RATE) if max_seconds is not None
                       else prog.chunk_max_frames(text))
         ops, program, cut = prompt.tts(self.tokenizer, text, voices=self._voices(voices), instructions=instructions,
-                                       pauses=pauses, history=history, max_frames=max_frames)
+                                       pauses=pauses, history=history, max_frames=max_frames,
+                                       x_tts=self.cfg.refcomp_x_tts)
         return self._request(ops, program, self._sampling(sampling, self.audio_defaults), audio=True,
                              max_new_rows=program.max_rows, cut=cut)
 
@@ -1047,7 +1100,7 @@ class Engine:
 
         ops, program, cut = prompt.tts_stream(self.tokenizer, voices=self._voices(voices),
                                               instructions=instructions, speaker=speaker, pauses=pauses,
-                                              normalize=self._request_text(language))
+                                              normalize=self._request_text(language), x_tts=self.cfg.refcomp_x_tts)
         stream = self._new_stream(FedStream, on_feed=self._feed)
         stream._program = program
         # audio rows plus the text rows and flushes of the chunks (one session can exceed this: it then ends "length")
@@ -1081,9 +1134,10 @@ class Engine:
             return self._transcribe_long(wave, sample_rate, instructions, speaker_labels, context, pauses, sampling,
                                          max_tokens)
         instr = prompt.asr_instructions(self.tokenizer, instructions, speaker_labels, context, pauses)
-        codes = self.encode(wave, sample_rate)
+        codes = self.encode_context(wave, sample_rate)
         mt = max_tokens or int(64 + 12 * seconds)
-        ops, program, _ = prompt.asr(self.tokenizer, codes, instructions=instr, pauses=pauses, max_tokens=mt)
+        ops, program, _ = prompt.asr(self.tokenizer, codes, instructions=instr, pauses=pauses, max_tokens=mt,
+                                     x_user=self.cfg.x_user)
         return self._request(ops, program, self._sampling(sampling, self.text_defaults), audio=False, max_new_rows=mt)
 
     def translate(self, wave, sample_rate: int, *, language: str = "English", sampling=None,
@@ -1092,9 +1146,9 @@ class Engine:
 
         wave = torch.as_tensor(wave, dtype=torch.float32)
         seconds = wave.shape[-1] / sample_rate
-        codes = self.encode(wave, sample_rate)
+        codes = self.encode_context(wave, sample_rate)
         mt = max_tokens or int(64 + 12 * seconds)
-        ops, program, _ = prompt.translate(self.tokenizer, codes, language, max_tokens=mt)
+        ops, program, _ = prompt.translate(self.tokenizer, codes, language, max_tokens=mt, x_user=self.cfg.x_user)
         return self._request(ops, program, self._sampling(sampling, self.text_defaults), audio=False, max_new_rows=mt)
 
     def chat(self, turns: Sequence[Turn], *, task: str = "chat", system: str | None = None, sampling=None,
@@ -1110,9 +1164,10 @@ class Engine:
                     parts.append(p)
                 else:
                     wave, sr = p
-                    parts.append(self.encode(torch.as_tensor(wave, dtype=torch.float32), sr))
+                    parts.append(self.encode_context(torch.as_tensor(wave, dtype=torch.float32), sr))
             enc.append(prompt.ChatTurn(t.role, tuple(parts)))
-        ops, program, _ = prompt.chat(self.tokenizer, enc, task=task, max_tokens=max_tokens, system=system)
+        ops, program, _ = prompt.chat(self.tokenizer, enc, task=task, max_tokens=max_tokens, system=system,
+                                      x_user=self.cfg.x_user)
         return self._request(ops, program, self._sampling(sampling, self.text_defaults), audio=False, max_new_rows=max_tokens)
 
     def generate_audio(self, prompt_text: str, *, sampling=None, max_seconds: float = 30.0) -> Stream:
@@ -1239,6 +1294,8 @@ def memory_plan(artifact: Path, cfg: ModelConfig, precision: str, groups: list[l
         plan[codec].append((f"codec slots x{max_streams}", max_streams * CODEC_SLOT_BYTES))
     plan[frontend_device].append(("codec encoder + teacher", size("codec_encoder.safetensors")
                                   + size("teacher.safetensors") + ENCODER_RUNTIME))
+    if cfg.wave_encoder and (artifact / cfg.wave_encoder).is_file():
+        plan[frontend_device].append(("wave encoder", size(cfg.wave_encoder)))
     if encoder_graphs:
         plan[frontend_device].append(("encoder graphs", ENCODER_GRAPHS))
     return dict(plan)

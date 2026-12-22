@@ -31,8 +31,8 @@ EXPERT_FILES = {
     "bf16": "lm_experts_bf16.safetensors",
     "nvfp4": "lm_experts_nvfp4.safetensors",
 }
-OPTIONAL_FILES = ("manifest.json",)
-TRANSFORMERS_PATTERNS = ("*.json", "*.jinja", "model*.safetensors")
+OPTIONAL_FILES = ("manifest.json", "wave_encoder.safetensors")
+TRANSFORMERS_PATTERNS = ("*.json", "*.jinja", "model*.safetensors", "wave_encoder.safetensors")
 _REPO_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 

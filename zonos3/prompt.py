@@ -78,6 +78,14 @@ def _check_codes(codes: torch.Tensor) -> torch.Tensor:
     return codes
 
 
+def _check_ctx(frames: torch.Tensor) -> torch.Tensor:
+    if frames.is_floating_point():
+        if frames.ndim != 2 or not len(frames) or not frames.shape[1]:
+            raise ValueError(f"expected non-empty latents [F, D], got {tuple(frames.shape)}")
+        return frames
+    return _check_codes(frames)
+
+
 def op_rows(op) -> int:
     if isinstance(op, Text):
         return len(op.ids)
@@ -119,7 +127,7 @@ def build_rows(ops, max_rows: int = MAX_ROWS) -> Rows:
         if isinstance(op, Text):
             tokens[r:r + k, N_CODEBOOKS] = torch.tensor(op.ids, dtype=torch.long)
         elif isinstance(op, Ctx):
-            ctx.append(CtxSeg(_check_codes(op.codes), r, k, op.x))
+            ctx.append(CtxSeg(_check_ctx(op.codes), r, k, op.x))
         else:
             tokens[r:r + k, :N_CODEBOOKS] = shear(_check_codes(op.codes).to(torch.long), op.closed)
         r += k
@@ -162,14 +170,14 @@ def _instructions(instructions) -> list[str]:
     return [instructions] if isinstance(instructions, str) else list(instructions)
 
 
-def _references(tok, ops: list, voices) -> None:
+def _references(tok, ops: list, voices, x_tts: int = X_TTS) -> None:
     for k, v in enumerate(voices, 1):
         ops.append(_t(TOKENS[f"speaker:{k}"]))
         transcript = getattr(v, "transcript", None)
         if transcript:
             _text(ops, tok.chat_text_ids(" " + transcript))
         ops.append(_t(AUDIO))
-        ops.append(Ctx(v.codes, X_TTS))
+        ops.append(Ctx(v.codes, x_tts))
 
 
 def drop_short_pauses(text: str) -> str:
@@ -227,7 +235,7 @@ def _by_appearance(text: str, voices: Sequence, history: Sequence[HistoryTurn]):
 
 
 def tts(tok, text: str, voices: Sequence = (), instructions=None, pauses: bool = False,
-        history: Sequence[HistoryTurn] = (), max_frames: int | None = None) -> Prompt:
+        history: Sequence[HistoryTurn] = (), max_frames: int | None = None, *, x_tts: int = X_TTS) -> Prompt:
     """⟨system⟩⟨tts⟩[⟨pauses⟩] {⟨speaker:k⟩ [" "+transcript] ⟨audio⟩ ctx(x2)}* [" "+instructions]* [history], then
     ⟨user⟩ text ⟨assistant⟩ ⟨audio⟩ -> AudioOnce; in pause mode with speaker tags one exchange per speaker turn,
     ⟨user⟩⟨speaker:k⟩ turn ⟨assistant⟩⟨audio⟩ ... -> TurnsTTS (the trained layouts of `chat_format._plan_tts`).
@@ -247,7 +255,7 @@ def tts(tok, text: str, voices: Sequence = (), instructions=None, pauses: bool =
     ops = [_t(SYSTEM, TOKENS["tts"])]
     if pauses:
         ops.append(_t(TOKENS["pauses"]))
-    _references(tok, ops, voices)
+    _references(tok, ops, voices, x_tts=x_tts)
     cut = len(ops) if voices else 0
     for t in _instructions(instructions):
         _text(ops, tok.chat_text_ids(" " + t))
@@ -269,13 +277,13 @@ def tts(tok, text: str, voices: Sequence = (), instructions=None, pauses: bool =
 
 
 def tts_stream(tok, voices: Sequence = (), instructions=None, speaker: int | None = None, pauses: bool = False,
-               max_frames=chunk_max_frames, normalize=None) -> Prompt:
+               max_frames=chunk_max_frames, normalize=None, *, x_tts: int = X_TTS) -> Prompt:
     """⟨system⟩⟨tts⟩⟨stream⟩[⟨pauses⟩] references [" "+instructions]* -> StreamedTTS (feeds the chunks, each through
     `normalize` when given). With `pauses` the chunks' ``[pause:x]`` tags are the only long pauses (pause mode)."""
     ops = [_t(SYSTEM, TOKENS["tts"], TOKENS["stream"])]
     if pauses:
         ops.append(_t(TOKENS["pauses"]))
-    _references(tok, ops, voices)
+    _references(tok, ops, voices, x_tts=x_tts)
     cut = len(ops) if voices else 0
     for t in _instructions(instructions):
         _text(ops, tok.chat_text_ids(" " + t))
@@ -321,25 +329,27 @@ def _recent_words(tok, text: str, limit: int) -> str:
     return text[cuts[a]:] if a < len(cuts) else ""
 
 
-def asr(tok, codes: torch.Tensor, instructions=(), pauses: bool = False, max_tokens: int = 1024) -> Prompt:
-    """⟨system⟩⟨asr⟩[⟨pauses⟩] [" "+instruction]* ⟨user⟩⟨audio⟩ ctx(x8) ⟨assistant⟩ -> TextOnce(TRANSCRIPT)."""
+def asr(tok, codes: torch.Tensor, instructions=(), pauses: bool = False, max_tokens: int = 1024, *,
+        x_user: int = X_USER) -> Prompt:
+    """⟨system⟩⟨asr⟩[⟨pauses⟩] [" "+instruction]* ⟨user⟩⟨audio⟩ ctx(x_user) ⟨assistant⟩ -> TextOnce(TRANSCRIPT)."""
     ops = [_t(SYSTEM, TOKENS["asr"])]
     if pauses:
         ops.append(_t(TOKENS["pauses"]))
     for t in _instructions(instructions):
         _text(ops, tok.chat_text_ids(" " + t))
-    ops += [_t(USER, AUDIO), Ctx(codes, X_USER), _t(ASSISTANT)]
+    ops += [_t(USER, AUDIO), Ctx(codes, x_user), _t(ASSISTANT)]
     return Prompt(ops, TextOnce(tok, "TRANSCRIPT", END, max_tokens))
 
 
-def translate(tok, codes: torch.Tensor, language: str = "English", max_tokens: int = 1024) -> Prompt:
-    return asr(tok, codes, [TRANSLATE_INSTRUCTION.format(language=language)], max_tokens=max_tokens)
+def translate(tok, codes: torch.Tensor, language: str = "English", max_tokens: int = 1024, *,
+              x_user: int = X_USER) -> Prompt:
+    return asr(tok, codes, [TRANSLATE_INSTRUCTION.format(language=language)], max_tokens=max_tokens, x_user=x_user)
 
 
 def chat(tok, turns: Sequence[ChatTurn], task: str = "chat", max_tokens: int = 1024,
-         system: str | None = None) -> Prompt:
+         system: str | None = None, *, x_user: int = X_USER) -> Prompt:
     """⟨system⟩⟨chat|caption⟩ [" "+system] {⟨user⟩ parts ⟨assistant⟩ answer ⟨end⟩}* ⟨user⟩ parts ⟨assistant⟩ ->
-    TextOnce(PLAIN). User parts in order: audio -> ⟨audio⟩ ctx(x8), text -> " "+text.strip(). `system` is the trained
+    TextOnce(PLAIN). User parts in order: audio -> ⟨audio⟩ ctx(x_user), text -> " "+text.strip(). `system` is the trained
     QA system text (`chat_format.plan_qa`): task chat only, at most `SYSTEM_PROMPT_TOKENS`."""
     if task not in ("chat", "caption"):
         raise ValueError(f"task must be 'chat' or 'caption', not {task!r}")
@@ -360,7 +370,7 @@ def chat(tok, turns: Sequence[ChatTurn], task: str = "chat", max_tokens: int = 1
                 if isinstance(p, str):
                     _text(ops, tok.chat_text_ids(" " + p.strip()))
                 else:
-                    ops += [_t(AUDIO), Ctx(p, X_USER)]
+                    ops += [_t(AUDIO), Ctx(p, x_user)]
         elif turn.role == "assistant":
             ops.append(_t(ASSISTANT))
             _text(ops, tok.chat_text_ids("".join(turn.parts).strip()))

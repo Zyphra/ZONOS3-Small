@@ -76,11 +76,13 @@ class ModelConfig:
     gdn_v_heads: int = 24
     refcomp_x: int = 8
     refcomp_x_tts: int = 2
+    refcomp_x_asr: int | None = None
     refcomp_latent_dim: int = 1024
     refcomp_enc_dim: int = 1024
     refcomp_enc_layers: int = 16
     refcomp_enc_head_dim: int = 128
     refcomp_enc_ffn: int = 0
+    wave_encoder: str | None = None
 
     @classmethod
     def from_params(cls, model: dict) -> "ModelConfig":
@@ -186,6 +188,11 @@ class ModelConfig:
         if self.refcomp_enc_ffn:
             return self.refcomp_enc_ffn
         return 64 * ((int(2.75 * self.refcomp_enc_dim) + 63) // 64)
+
+    @property
+    def x_user(self) -> int:
+        """Frames per prompt row of user/input audio (transcription, translation, chat)."""
+        return self.refcomp_x_asr or self.refcomp_x
 
     # ---- AttnRes bookkeeping
     def bank_before_attn(self, layer: int) -> int:

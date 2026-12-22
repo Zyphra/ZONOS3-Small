@@ -103,8 +103,17 @@ def export(checkpoint: str | os.PathLike, out: str | os.PathLike, params: str | 
         log.info("wrote %s (%d/%d, %.0f s)", file, k + 1, len(files), time.time() - t)
     index = {"metadata": {"total_size": sum(sizes.values())},
              "weight_map": {n: f for names, f in zip(shards, files) for n in names}}
+    if par.wave_encoder_path is not None:
+        from zonos3.wave_encoder import WAVE_ENCODER, export_wave_encoder
+        import shutil
+        dest = out_dir / WAVE_ENCODER
+        if str(par.wave_encoder_path).endswith(".safetensors"):
+            shutil.copyfile(par.wave_encoder_path, dest)
+        else:
+            export_wave_encoder(par.wave_encoder_path, par.wave_encoder_config, dest, step=par.step)
+        log.info("wrote %s (%.2f GB)", WAVE_ENCODER, dest.stat().st_size / 1e9)
     blobs = {INDEX: _json(index), "config.json": _json(conf), "generation_config.json": _json(generation_config(conf)),
-             **processor_files(Path(par.tokenizer_path).read_bytes(), codec)}
+             **processor_files(Path(par.tokenizer_path).read_bytes(), codec, refcomp_x_asr=cfg.refcomp_x_asr)}
     for name, data in blobs.items():
         (out_dir / name).write_bytes(data)
     log.info("export finished in %.0f s: %d shards, %.1f GB", time.time() - t, len(files),

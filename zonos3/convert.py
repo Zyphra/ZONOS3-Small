@@ -48,6 +48,7 @@ EXPERTS = {
 }
 NVFP4_EXPERTS_PER_PASS = 32
 REFCOMP = "refcomp.safetensors"
+WAVE_ENCODER = "wave_encoder.safetensors"
 TOKENIZER = "tokenizer.json"
 CODEC_FILES = {"decoder": "codec_decoder.safetensors", "encoder": "codec_encoder.safetensors",
                "teacher": "teacher.safetensors"}
@@ -302,7 +303,7 @@ def refcomp_tensors(state_dict: Mapping[str, torch.Tensor], deq_state: Mapping[s
 # ============================================================================================ sources
 @dataclass(frozen=True)
 class Params:
-    """What the converter needs from a ``params.json`` (training layout or George's serving layout). The tokenizer,
+    """What the converter needs from a ``params.json`` (training layout or serving layout). The tokenizer,
     dequantizer and codec fields are None for a self-contained Transformers checkpoint."""
 
     model: dict
@@ -312,6 +313,8 @@ class Params:
     tokenizer_sha256: str | None
     dequantizer_path: str | None
     codec: str | None
+    wave_encoder_path: str | None = None
+    wave_encoder_config: str | None = None
 
 
 def read_params(path: str | os.PathLike) -> Params:
@@ -321,13 +324,33 @@ def read_params(path: str | os.PathLike) -> Params:
     model.setdefault("refcomp_x_tts", 2)
     if "data" in p:  # training run layout
         d = p["data"]
-        step = int(path.parent.name) if path.parent.name.isdigit() else None
+        if d.get("refcomp_x_tts"):
+            model["refcomp_x_tts"] = int(d["refcomp_x_tts"])
+        if d.get("refcomp_x_asr"):
+            model["refcomp_x_asr"] = int(d["refcomp_x_asr"])
+        step = int(path.parent.name) if path.parent.name.isdigit() else p.get("steps")
+        we = p.get("wave_encoder") or {}
+        we_path = we_cfg = None
+        if we.get("enabled"):
+            for cand in (path.parent / "wave_encoder.pt", path.parent / WAVE_ENCODER):
+                if cand.is_file():
+                    we_path = str(cand)
+                    break
+            if we_path is None:
+                raise FileNotFoundError(f"{path.parent}: wave_encoder is enabled in params.json but wave_encoder.pt "
+                                        f"is missing")
+            we_cfg = we.get("config")
+            model["wave_encoder"] = WAVE_ENCODER
         return Params(model, p.get("name", ""), step, d["text_tokenizer_path"], d["text_tokenizer_sha256"],
-                      d["refcomp_dequantizer_path"], d["codec"])
+                      d["refcomp_dequantizer_path"], d["codec"], we_path, we_cfg)
     # serving layout: paths relative to the params file
     spec, src = model["text_tokenizer_spec"], p.get("source", {})
+    we_file = model.get("wave_encoder")
+    we_path = str(path.parent / we_file) if we_file else None
+    if we_file:
+        model["wave_encoder"] = WAVE_ENCODER
     return Params(model, src.get("run", path.parent.name), src.get("step"), str(path.parent / spec["path"]),
-                  spec["sha256"], str(path.parent / model["refcomp_dequantizer"]), model["codec"])
+                  spec["sha256"], str(path.parent / model["refcomp_dequantizer"]), model["codec"], we_path, None)
 
 
 class DcpSource(Mapping):
@@ -525,8 +548,11 @@ def open_source(checkpoint: str | os.PathLike, params: str | os.PathLike | None)
     if (ckpt / "config.json").exists():
         if params is None:
             from zonos3.hf_lm import training_model
-            model = training_model(json.loads((ckpt / "config.json").read_text()))
-            par = Params(model, ckpt.name, None, None, None, None, None)
+            conf = json.loads((ckpt / "config.json").read_text())
+            model = training_model(conf)
+            we_file = conf.get("wave_encoder")
+            we_path = str(ckpt / we_file) if we_file and (ckpt / we_file).is_file() else None
+            par = Params(model, ckpt.name, None, None, None, None, None, we_path, None)
         else:
             par = read_params(params)
             if par.step is None:
@@ -648,6 +674,18 @@ def write_refcomp(source: Mapping, deq_state: Mapping[str, torch.Tensor], out: P
     manifest.record(REFCOMP)
 
 
+def write_wave_encoder(par: Params, out: Path, manifest: Manifest) -> None:
+    assert par.wave_encoder_path is not None
+    dest = out / WAVE_ENCODER
+    if str(par.wave_encoder_path).endswith(".safetensors"):
+        shutil.copyfile(par.wave_encoder_path, dest)
+    else:
+        from zonos3.wave_encoder import export_wave_encoder
+
+        export_wave_encoder(par.wave_encoder_path, par.wave_encoder_config, dest, step=par.step)
+    manifest.record(WAVE_ENCODER)
+
+
 def copy_tokenizer(params: Params, out: Path, manifest: Manifest) -> None:
     got = sha256_file(params.tokenizer_path)
     if got != params.tokenizer_sha256:
@@ -731,6 +769,8 @@ def convert(checkpoint: str | os.PathLike, out: str | os.PathLike, params: str |
     wanted: list[str] = []
     if only in ("lm", "all"):
         wanted += [DENSE, *(EXPERTS[e] for e in experts), REFCOMP, TOKENIZER]
+        if par.wave_encoder_path is not None:
+            wanted.append(WAVE_ENCODER)
     if only in ("codec", "all"):
         wanted += list(CODEC_FILES.values())
     valid = manifest.valid(wanted) if resume else {}
@@ -749,6 +789,8 @@ def convert(checkpoint: str | os.PathLike, out: str | os.PathLike, params: str |
         todo = {f for f in (DENSE, *(EXPERTS[e] for e in experts)) if not valid.get(f)}
         write_lm(source, cfg, out_dir, todo, experts, manifest, quant_device=quant_device, calibration=calibration,
                  holdout_every=holdout_every)
+        if par.wave_encoder_path is not None and not valid.get(WAVE_ENCODER):
+            write_wave_encoder(par, out_dir, manifest)
         if not valid.get(TOKENIZER):
             if par.tokenizer_path is None:
                 from zonos3.hf_processor import training_tokenizer

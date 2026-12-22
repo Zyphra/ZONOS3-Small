@@ -448,24 +448,24 @@ Per-source licenses and provenance are documented in [`sources.csv`](https://hug
 
 ### Speech Generation (TTS)
 
-![ZONOS3-Small vs leading TTS models: ZTTS2-Eval clean WER across 35 languages and English/Chinese](assets/zonos3_small_tts.webp)
+![ZONOS3-Small vs leading TTS models: ZTTS2-Eval clean WER, all 35 languages and English and Chinese](assets/zonos3_small_tts.webp)
 
 | Benchmark | Metric | ZONOS3-Small | Notes |
 |---|---|---:|---|
-| **ZTTS2-Eval Clean** (35 languages) | Macro-avg WER ↓ | **4.93%** | #1 of 23 full-coverage systems |
-| **ZTTS2-Eval Clean** (English & Chinese) | Macro-avg WER ↓ | **2.47%** | #1 among compared models |
+| **ZTTS2-Eval Clean** (35 languages) | Macro-avg WER ↓ | **4.84%** | #1 of 23 full-coverage systems |
+| **ZTTS2-Eval Clean** (English & Chinese) | Macro-avg WER ↓ | **2.52%** | #1 among compared models |
 | **ZTTS2-Eval In-the-Wild** (20 languages) | WER ↓ | **4.7%** | #2 overall |
 | **Zyphra TTS Capability Index v1** (reference mode) | Score ↑ | **53.9** | #9 of 38 overall (vs. 44.6 for ZONOS3-Mini) |
 | **Higgs Multilingual Eval** (110 languages, step 110k/269k) | Overall ER ↓ / Sim ↑ | **18.8%** / **0.673** | #5 of 14; beats ZONOS3-Mini in 69/110 languages |
 
 ### Automatic Speech Recognition (Hugging Face Open ASR Leaderboard)
 
-![Multilingual speech recognition: Open ASR Leaderboard multilingual track across 8 languages](assets/zonos3_small_asr_multilingual.webp)
+![ZONOS3-Small ranks third overall and first among open-weight models on the 10-language Open ASR Leaderboard](assets/zonos3_small_asr_multilingual.webp)
 
 | Track | Metric | ZONOS3-Small | Standing |
 |---|---|---:|---|
+| **Multilingual** (10 languages, v1.20.0) | Mean rank ↓ | **10.8** | #3 overall · **#1 open-weight model** |
 | **Multilingual** (8 commonly supported languages) | Mean ER ↓ | **4.07%** | #4 overall · **#1 open-weight model** |
-| **Multilingual** (10 languages, v2.0.0) | Mean rank ↓ | **11.7** | #4 overall · **#1 open-weight model** |
 | **General English** | Leaderboard rank | **#14** (open-weight) | Outperforms Whisper-Large-V3 & Canary-1B-v2 |
 | **Long-Form English** (Dec 18, 2026) | WER ↓ | **10.27%** | #9 overall |
 
@@ -542,6 +542,7 @@ Output directory layout:
 | `lm_experts_nvfp4.safetensors` | 31 GiB | Experts in NVFP4 (`e2m1` codes, `e4m3` block scales per 16 inputs, `fp32` global scale per expert) |
 | `lm_experts_bf16.safetensors` | 111 GiB | Experts in `bf16` (`--experts bf16`, `both`, or `all`) |
 | `refcomp.safetensors` | 0.5 GiB | Reference-audio encoder and dequantizer |
+| `wave_encoder.safetensors` | 0.4 GiB | Trained wave encoder for context audio (when present) |
 | `codec_decoder.safetensors`, `codec_encoder.safetensors`, `teacher.safetensors` | 4.6 GiB | Audio codec |
 | `tokenizer.json`, `config.json`, `manifest.json` | — | Tokenizer, model config, and file sizes/SHA-256 hashes |
 
