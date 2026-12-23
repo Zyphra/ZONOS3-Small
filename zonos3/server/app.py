@@ -58,7 +58,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from zonos3 import audio, safetensors
 from zonos3.config import FRAME_RATE, SAMPLE_RATE
-from zonos3.stream import Audio, Done, EngineError, EngineFailure, Overloaded, Text
+from zonos3.stream import Audio, Done, EngineError, EngineFailure, Logprob, Overloaded, Text
 
 from . import ChatTurn, EngineAPI, HistoryTurn, VoiceLike, VoicesSync
 from .metrics import Metrics
@@ -99,6 +99,7 @@ class Settings:
     ws_idle_timeout: float = 30.0
     ws_max_config_bytes: int = 4 << 20
     ws_max_text_bytes: int = 128 << 10
+    ws_max_audio_bytes: int = 4 << 20  # one binary frame of the transcription socket
 
 
 class ServerState:
@@ -832,7 +833,7 @@ def create_app(engine: EngineAPI, settings: Settings | None = None) -> FastAPI:
             hist.append(HistoryTurn(h.text, h.speaker, codes))
         stream = await submit(engine.speak, body.input, voices=vs, instructions=body.instructions,
                               pauses=body.pauses, history=hist, sampling=body.sampling(), language=body.language,
-                              **max_seconds(body.max_new_tokens))
+                              **body.guidance(), **max_seconds(body.max_new_tokens))
         return await audio_response(request, stream, body.response_format, body.stream, body.stream_format,
                                     body.sample_rate)
 
@@ -901,17 +902,26 @@ def create_app(engine: EngineAPI, settings: Settings | None = None) -> FastAPI:
 
     # ------------------------------------------------------------------ audio in, text out
 
-    async def collect_text(request: Request, stream) -> tuple[str, Done | None]:
+    async def collect_text(request: Request, stream, logprobs: list | None = None) -> tuple[str, Done | None]:
         parts, done = [], None
         try:
             async for ev in await started(request, stream):
                 if isinstance(ev, Text):
                     parts.append(ev.delta)
+                elif isinstance(ev, Logprob) and logprobs is not None:
+                    logprobs.append(logprob_entry(ev))
                 elif isinstance(ev, Done):
                     done = ev
         except EngineError as e:
             raise engine_error(e) from e
         return "".join(parts), done
+
+    def logprob_entry(ev: Logprob) -> dict:
+        """An OpenAI ``logprobs.content`` entry: the token, its log-probability and the likeliest alternatives."""
+        def item(token: bytes, logprob: float) -> dict:
+            return {"token": token.decode("utf-8", "replace"), "logprob": logprob, "bytes": list(token)}
+
+        return {**item(ev.token, ev.logprob), "top_logprobs": [item(t, lp) for t, lp in ev.top]}
 
     async def transcript_response(request: Request, stream, response_format: str, streaming: bool) -> Response:
         if streaming:
@@ -969,16 +979,21 @@ def create_app(engine: EngineAPI, settings: Settings | None = None) -> FastAPI:
         return {"prompt_tokens": u["input_tokens"], "completion_tokens": u["output_tokens"],
                 "total_tokens": u["total_tokens"]}
 
-    async def text_route(request: Request, stream, *, chat: bool, streaming: bool, include_usage: bool):
-        """``chat.completion`` / ``text_completion`` objects, or SSE chunks ending with ``data: [DONE]``."""
+    async def text_route(request: Request, stream, *, chat: bool, streaming: bool, include_usage: bool,
+                         logprobs: bool = False):
+        """``chat.completion`` / ``text_completion`` objects, or SSE chunks ending with ``data: [DONE]``. With
+        `logprobs` a chat choice carries ``logprobs.content``, one entry per generated token; streamed, each chunk
+        carries the entries of the tokens generated since the chunk before."""
         cid = f"{'chatcmpl' if chat else 'cmpl'}-{uuid.uuid4().hex}"
         created = int(time.time())
         obj = "chat.completion" if chat else "text_completion"
         if not streaming:
-            text, done = await collect_text(request, stream)
+            entries: list = []
+            text, done = await collect_text(request, stream, entries)
             finish = done.finish_reason if done else "stop"
             if chat:
-                choices = [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": finish}]
+                choices = [{"index": 0, "message": {"role": "assistant", "content": text},
+                            "logprobs": {"content": entries} if logprobs else None, "finish_reason": finish}]
             else:
                 choices = [{"index": 0, "text": text, "logprobs": None, "finish_reason": finish}]
             out = {"id": cid, "object": obj, "created": created, "model": settings.model_id, "choices": choices}
@@ -988,12 +1003,17 @@ def create_app(engine: EngineAPI, settings: Settings | None = None) -> FastAPI:
 
         evs = await started(request, stream)
 
+        waiting: list = []                      # entries of tokens whose chunk has not been sent yet
+
         def chunk(text: str | None, finish: str | None, *, first: bool = False, usage: dict | None = None) -> str:
             if usage is not None:
                 choices = []
             elif chat:
                 delta = {"role": "assistant", "content": ""} if first else ({"content": text} if text else {})
                 choices = [{"index": 0, "delta": delta, "finish_reason": finish}]
+                if logprobs:
+                    choices[0]["logprobs"] = {"content": waiting[:]} if waiting else None
+                    waiting.clear()
             else:
                 choices = [{"index": 0, "text": text or "", "logprobs": None, "finish_reason": finish}]
             out = {"id": cid, "object": f"{obj}.chunk" if chat else obj, "created": created,
@@ -1009,6 +1029,8 @@ def create_app(engine: EngineAPI, settings: Settings | None = None) -> FastAPI:
                 async for ev in evs:
                     if isinstance(ev, Text) and ev.delta:
                         yield chunk(ev.delta, None)
+                    elif isinstance(ev, Logprob) and logprobs:
+                        waiting.append(logprob_entry(ev))
                     elif isinstance(ev, Done):
                         yield chunk(None, ev.finish_reason)
                         if include_usage:
@@ -1062,11 +1084,13 @@ def create_app(engine: EngineAPI, settings: Settings | None = None) -> FastAPI:
         if not turns or turns[-1].role != "user":
             raise APIError(400, "the last message must be a user message", param="messages")
         max_tokens = body.max_completion_tokens or body.max_tokens or 1024
+        asked = {"top_logprobs": body.top_logprobs or 0} if body.logprobs else {}
         stream = await submit(engine.chat, turns, task=body.task,
                               system="\n\n".join(s.strip() for s in system if s.strip()) or None,
-                              sampling=body.sampling(temperature=1.0, top_p=1.0), max_tokens=max_tokens)
+                              sampling=body.sampling(temperature=1.0, top_p=1.0), max_tokens=max_tokens, **asked)
         include = bool(body.stream_options and body.stream_options.include_usage)
-        return await text_route(request, stream, chat=True, streaming=body.stream, include_usage=include)
+        return await text_route(request, stream, chat=True, streaming=body.stream, include_usage=include,
+                                logprobs=body.logprobs)
 
     @api.post("/v1/completions")
     async def completions(request: Request, body: CompletionRequest):
@@ -1090,5 +1114,16 @@ def create_app(engine: EngineAPI, settings: Settings | None = None) -> FastAPI:
         metrics.count_request("/v1/audio/speech/stream", 101)
         await SpeechSession(websocket, engine=engine, settings=settings,
                             resolve_voices=functools.partial(resolve_voices, client)).run()
+
+    from .transcription_ws import TranscriptionSession
+
+    @app.websocket("/v1/audio/transcriptions/stream")
+    async def transcription_stream(websocket: WebSocket):
+        if websocket.state.client is None:
+            metrics.count_request("/v1/audio/transcriptions/stream", 401)
+            await websocket.close(code=1008, reason="invalid or missing API key")
+            return
+        metrics.count_request("/v1/audio/transcriptions/stream", 101)
+        await TranscriptionSession(websocket, engine=engine, settings=settings).run()
 
     return app

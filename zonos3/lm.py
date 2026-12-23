@@ -749,6 +749,7 @@ class Heads:
         self.recent = torch.full((lm.slots, 96, 6), -1, dtype=torch.int32, device=device)
         self.mask_ids = {name: i for i, name in enumerate(MASK_NAMES)}
         self.mask_bits = pack_mask_bits([text_mask(n) for n in MASK_NAMES]).to(device)
+        self.masks = torch.stack([text_mask(n) for n in MASK_NAMES]).to(device)      # bool [masks, V]
         self.graphs: dict[tuple[str, int], torch.cuda.CUDAGraph] = {}
         self._done = torch.cuda.Event()
 
@@ -822,6 +823,51 @@ class Heads:
             self._done.record()
             self._done.synchronize()
         return host.clone()
+
+    def _head_logits(self, kind: str, hidden_rows: Sequence[int]) -> torch.Tensor:
+        """Head logits (the head's bf16 buffer, ``[M, C·V]``) of ``lm.hidden[hidden_rows]``, run eagerly."""
+        from .kernels.elementwise import gather_rows
+        from .kernels.linear import linear
+
+        m = len(hidden_rows)
+        self.idx_host[:m] = torch.tensor(list(hidden_rows), dtype=torch.int32)
+        self.idx[:m].copy_(self.idx_host[:m], non_blocking=True)
+        gather_rows(self.lm.hidden, self.idx[:m], self.hsel[:m])
+        logits = self.logits[kind][:m]
+        linear(self.hsel[:m], self.lm.head[kind], None, logits)
+        return logits
+
+    def sample_guided(self, hidden_rows: Sequence[int], scales: Sequence[float], slot: int, sampling,
+                      draws: Sequence[float], force: Sequence[int], allow_eoa: Sequence[bool]) -> torch.Tensor:
+        """One audio row (CPU i64 [10]) of a guided request: ``hidden_rows[0]`` is the request's hidden row, the others
+        its twins' with guidance ``scales``. Draws from ``sampling.guided_logits`` with the request's repetition
+        window (slot ``slot``), which the row is then pushed to."""
+        from .kernels.sample import recent_push
+        from .sampling import Uniforms, guided_logits, sample_audio_row
+
+        cfg = self.lm.cfg
+        with torch.cuda.device(self.device):
+            logits = self._head_logits(AUDIO, hidden_rows).view(len(hidden_rows), cfg.n_codebooks, cfg.audio_vocab)
+            row = sample_audio_row(guided_logits(logits, scales), sampling, Uniforms.audio(draws), force, allow_eoa,
+                                   self.recent[slot])
+            out = self.out[AUDIO][:1]
+            out[0].copy_(row)
+            slots = self.inputs[AUDIO].slots[:1]
+            slots.fill_(slot)
+            recent_push(self.recent, slots, out)
+            return row.cpu()
+
+    def text_logprobs(self, rows: Sequence[int], masks: Sequence[str | None], chosen: Sequence[int], count: int):
+        """Log-probabilities of rows of the last ``sample(TEXT, ...)`` call (``sampling.text_logprobs``): ``rows``
+        index that call's rows, ``masks`` name each row's vocabulary mask."""
+        from .sampling import text_logprobs
+
+        with torch.cuda.device(self.device):
+            index = torch.tensor(list(rows), dtype=torch.long, device=self.device)
+            mask_rows = torch.tensor([self.mask_ids[m] for m in masks if m is not None], dtype=torch.long,
+                                     device=self.device)
+            allowed = self.masks[mask_rows] if len(mask_rows) == len(index) else None
+            return text_logprobs(self.logits[TEXT][index], allowed, chosen, count)
 
 
 class _DrySampling:

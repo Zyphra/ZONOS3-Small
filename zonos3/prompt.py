@@ -16,8 +16,8 @@ from typing import NamedTuple, Sequence
 import torch
 
 from .config import ASSISTANT, AUDIO, BOS, END, EOS, SYSTEM, TOKENS, USER, pause_bucket
-from .program import (AUDIO_PAD, EOA, N_CODEBOOKS, TEXT_PAD, AudioOnce, Program, StreamedTTS, TextOnce, TurnsTTS,
-                      chunk_max_frames)
+from .program import (AUDIO_PAD, EOA, N_CODEBOOKS, TEXT_PAD, AudioOnce, Program, StreamedASR, StreamedTTS, TextOnce,
+                      TurnsTTS, chunk_max_frames)
 from .tokenizer import SPECIAL_SURFACE
 
 MAX_ROWS = 16384
@@ -28,6 +28,9 @@ SPEAKER_LABEL_INSTRUCTION = "Label each speaker turn as [speaker:k]."
 EARLIER_INSTRUCTION = "Earlier in this recording: \u201c{}\u201d"
 INSTRUCTION_TOKENS = 256       # system-turn instructions of a training draw (chat_max_text_tokens)
 SYSTEM_PROMPT_TOKENS = 4096    # longest chat system prompt in training (chat_qa_max_text_tokens // 2)
+GUIDANCE = ("reference", "instruction", "tag")   # the conditions of a speech request that guidance can strengthen
+MAX_GUIDANCE_SCALE = 5.0                         # larger scales were never measured on a Zonos checkpoint
+_BRACKET_TAG = re.compile(r"\[[^\[\]\n]{1,60}\]")
 _CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff]")
 
 
@@ -70,6 +73,14 @@ class Prompt(NamedTuple):
     ops: list
     program: Program
     cut: int = 0
+
+
+class Twin(NamedTuple):
+    """A guided speech request without one of its conditions (`GUIDANCE`), and the guidance scale toward it."""
+    condition: str
+    scale: float
+    ops: list
+    program: Program
 
 
 def _check_codes(codes: torch.Tensor) -> torch.Tensor:
@@ -234,16 +245,31 @@ def _by_appearance(text: str, voices: Sequence, history: Sequence[HistoryTurn]):
             [replace(h, text=renumber(h.text), speaker=new[h.speaker]) for h in history])
 
 
-def tts(tok, text: str, voices: Sequence = (), instructions=None, pauses: bool = False,
-        history: Sequence[HistoryTurn] = (), max_frames: int | None = None, *, x_tts: int = X_TTS) -> Prompt:
-    """⟨system⟩⟨tts⟩[⟨pauses⟩] {⟨speaker:k⟩ [" "+transcript] ⟨audio⟩ ctx(x2)}* [" "+instructions]* [history], then
-    ⟨user⟩ text ⟨assistant⟩ ⟨audio⟩ -> AudioOnce; in pause mode with speaker tags one exchange per speaker turn,
-    ⟨user⟩⟨speaker:k⟩ turn ⟨assistant⟩⟨audio⟩ ... -> TurnsTTS (the trained layouts of `chat_format._plan_tts`).
+def without_tags(text: str) -> str:
+    """``text`` without its expressive bracket tags (``[laughs]``, ``[whispering]``, ...): speaker, backchannel and
+    pause tags stay, and the spacing is closed up."""
+    out = _BRACKET_TAG.sub(lambda m: m[0] if SPECIAL_SURFACE.fullmatch(m[0]) else " ", text)
+    return re.sub(r" +([,.!?;:])", r"\1", re.sub(r"[ \t]{2,}", " ", out)).strip()
 
-    Speakers are renumbered by first appearance (``_by_appearance``). Pause mode (⟨pauses⟩: the model pauses at each
-    ``[pause:x]`` tag and nowhere else for 0.35 s or more) is on with `pauses` or when the text has a pause tag.
-    Training marks pauses in speaker-labelled text only turn by turn, so such a text must open with a speaker tag."""
-    text, voices, history = _by_appearance(text, voices, history)
+
+def has_tags(text: str) -> bool:
+    """Whether ``text`` holds an expressive bracket tag (one that is not a speaker, backchannel or pause tag)."""
+    return any(not SPECIAL_SURFACE.fullmatch(m[0]) for m in _BRACKET_TAG.finditer(text))
+
+
+def guidance_scales(reference_cfg: float | None = None, instruction_cfg: float | None = None,
+                    tag_cfg: float | None = None) -> dict[str, float]:
+    """The guidance scales above 1 of a speech request, by condition; each must be in [1, MAX_GUIDANCE_SCALE]."""
+    scales = {"reference": reference_cfg, "instruction": instruction_cfg, "tag": tag_cfg}
+    scales = {k: 1.0 if v is None else float(v) for k, v in scales.items()}
+    if not all(1.0 <= v <= MAX_GUIDANCE_SCALE for v in scales.values()):
+        raise ValueError(f"reference_cfg, instruction_cfg and tag_cfg must be in [1, {MAX_GUIDANCE_SCALE:g}] "
+                         "(1 turns guidance off)")
+    return {k: v for k, v in scales.items() if v > 1.0}
+
+
+def _tts_mode(text: str, pauses: bool) -> tuple[bool, list[tuple[int, str]] | None]:
+    """(pause mode, the speaker turns of the per-turn layout or None) of a speech text (see `tts`)."""
     marks = list(SPECIAL_SURFACE.finditer(text))
     pauses = pauses or any(m["p"] is not None and pause_bucket(float(m["p"])) for m in marks)
     turns = None
@@ -252,6 +278,13 @@ def tts(tok, text: str, voices: Sequence = (), instructions=None, pauses: bool =
         if turns is None:
             raise ValueError("with pause tags or pauses on, text with speaker tags must open with a speaker tag and "
                              "give every turn some text")
+    return pauses, turns
+
+
+def _tts(tok, text: str, voices: Sequence, instructions, pauses: bool, turns, history: Sequence[HistoryTurn],
+         max_frames: int, x_tts: int, limit: bool) -> Prompt:
+    """The speech prompt of text, voices and history that are already numbered by appearance. `limit`: `max_frames`
+    caps the frames of all turns together (the caller set it); otherwise each turn has its own budget."""
     ops = [_t(SYSTEM, TOKENS["tts"])]
     if pauses:
         ops.append(_t(TOKENS["pauses"]))
@@ -269,17 +302,58 @@ def tts(tok, text: str, voices: Sequence = (), instructions=None, pauses: bool =
         ops.append(_t(USER, TOKENS[f"speaker:{k}"]))
         _text(ops, tok.chat_text_ids(first))
         ops.append(_t(ASSISTANT, AUDIO))
-        return Prompt(ops, TurnsTTS(tok, turns, max_frames), cut)
+        return Prompt(ops, TurnsTTS(tok, turns, max_frames if limit else None), cut)
     ops.append(_t(USER))
     _text(ops, tok.chat_text_ids(text))
     ops.append(_t(ASSISTANT, AUDIO))
-    return Prompt(ops, AudioOnce(max_frames or chunk_max_frames(text)), cut)
+    return Prompt(ops, AudioOnce(max_frames), cut)
 
 
-def tts_stream(tok, voices: Sequence = (), instructions=None, speaker: int | None = None, pauses: bool = False,
-               max_frames=chunk_max_frames, normalize=None, *, x_tts: int = X_TTS) -> Prompt:
-    """⟨system⟩⟨tts⟩⟨stream⟩[⟨pauses⟩] references [" "+instructions]* -> StreamedTTS (feeds the chunks, each through
-    `normalize` when given). With `pauses` the chunks' ``[pause:x]`` tags are the only long pauses (pause mode)."""
+def tts(tok, text: str, voices: Sequence = (), instructions=None, pauses: bool = False,
+        history: Sequence[HistoryTurn] = (), max_frames: int | None = None, *, x_tts: int = X_TTS) -> Prompt:
+    """⟨system⟩⟨tts⟩[⟨pauses⟩] {⟨speaker:k⟩ [" "+transcript] ⟨audio⟩ ctx(x2)}* [" "+instructions]* [history], then
+    ⟨user⟩ text ⟨assistant⟩ ⟨audio⟩ -> AudioOnce; in pause mode with speaker tags one exchange per speaker turn,
+    ⟨user⟩⟨speaker:k⟩ turn ⟨assistant⟩⟨audio⟩ ... -> TurnsTTS (the trained layouts of `chat_format._plan_tts`).
+
+    Speakers are renumbered by first appearance (``_by_appearance``). Pause mode (⟨pauses⟩: the model pauses at each
+    ``[pause:x]`` tag and nowhere else for 0.35 s or more) is on with `pauses` or when the text has a pause tag.
+    Training marks pauses in speaker-labelled text only turn by turn, so such a text must open with a speaker tag."""
+    return tts_guided(tok, text, voices, instructions, pauses, history, max_frames, x_tts=x_tts)[0]
+
+
+def tts_guided(tok, text: str, voices: Sequence = (), instructions=None, pauses: bool = False,
+               history: Sequence[HistoryTurn] = (), max_frames: int | None = None, *, x_tts: int = X_TTS,
+               scales: dict[str, float] | None = None) -> tuple[Prompt, list[Twin]]:
+    """The prompt of `tts` and its guidance twins: for each condition in `scales` (`guidance_scales`) that the request
+    has, the same request without its voices ("reference"), without its instructions ("instruction"), or with the
+    expressive tags of its text removed ("tag"). A twin keeps the request's speaker numbering, pause mode and frame
+    budget, so its spans run row for row beside the request's. A tag twin whose text loses a whole speaker turn is
+    left out."""
+    text, voices, history = _by_appearance(text, voices, history)
+    pauses, turns = _tts_mode(text, pauses)
+    limit = max_frames is not None
+    frames = max_frames if limit else chunk_max_frames(text)
+    full = _tts(tok, text, voices, instructions, pauses, turns, history, frames, x_tts, limit)
+    twins = []
+    for condition, scale in (scales or {}).items():
+        if condition == "reference" and voices:
+            twin = _tts(tok, text, (), instructions, pauses, turns, history, frames, x_tts, limit)
+        elif condition == "instruction" and _instructions(instructions):
+            twin = _tts(tok, text, voices, None, pauses, turns, history, frames, x_tts, limit)
+        elif condition == "tag" and has_tags(text):
+            bare = without_tags(text)
+            bare_turns = _speaker_turns(bare) if turns else None
+            if not bare or (turns and (bare_turns is None or len(bare_turns) != len(turns))):
+                continue
+            twin = _tts(tok, bare, voices, instructions, pauses, bare_turns, history, frames, x_tts, limit)
+        else:
+            continue
+        twins.append(Twin(condition, scale, twin.ops, twin.program))
+    return full, twins
+
+
+def _tts_stream(tok, voices: Sequence, instructions, speaker, pauses: bool, max_frames, normalize, x_tts: int,
+                lookahead: int, follower: bool) -> Prompt:
     ops = [_t(SYSTEM, TOKENS["tts"], TOKENS["stream"])]
     if pauses:
         ops.append(_t(TOKENS["pauses"]))
@@ -287,7 +361,39 @@ def tts_stream(tok, voices: Sequence = (), instructions=None, speaker: int | Non
     cut = len(ops) if voices else 0
     for t in _instructions(instructions):
         _text(ops, tok.chat_text_ids(" " + t))
-    return Prompt(ops, StreamedTTS(tok, speaker, max_frames, normalize), cut)
+    return Prompt(ops, StreamedTTS(tok, speaker, max_frames, normalize, lookahead, follower), cut)
+
+
+def tts_stream(tok, voices: Sequence = (), instructions=None, speaker: int | None = None, pauses: bool = False,
+               max_frames=chunk_max_frames, normalize=None, *, x_tts: int = X_TTS, lookahead: int = 0) -> Prompt:
+    """⟨system⟩⟨tts⟩⟨stream⟩[⟨pauses⟩] references [" "+instructions]* -> StreamedTTS (feeds the chunks, each through
+    `normalize` when given). With `pauses` the chunks' ``[pause:x]`` tags are the only long pauses (pause mode).
+    `lookahead`: words previewed after each chunk (`StreamedTTS`)."""
+    return tts_stream_guided(tok, voices, instructions, speaker, pauses, max_frames, normalize, x_tts=x_tts,
+                             lookahead=lookahead)[0]
+
+
+def tts_stream_guided(tok, voices: Sequence = (), instructions=None, speaker: int | None = None,
+                      pauses: bool = False, max_frames=chunk_max_frames, normalize=None, *, x_tts: int = X_TTS,
+                      lookahead: int = 0, scales: dict[str, float] | None = None) -> tuple[Prompt, list[Twin]]:
+    """The prompt of `tts_stream` and its guidance twins (`tts_guided`). The twins follow the request's program: each
+    is given every chunk it takes (the tag twin with the chunk's expressive tags removed). The text is not known
+    yet, so a tag twin is made whenever its scale is above 1."""
+    full = _tts_stream(tok, voices, instructions, speaker, pauses, max_frames, normalize, x_tts, lookahead, False)
+    twins = []
+    for condition, scale in (scales or {}).items():
+        if condition == "reference" and voices:
+            variant, transform = ((), instructions), str
+        elif condition == "instruction" and _instructions(instructions):
+            variant, transform = (voices, None), str
+        elif condition == "tag":
+            variant, transform = (voices, instructions), without_tags
+        else:
+            continue
+        twin = _tts_stream(tok, *variant, speaker, pauses, max_frames, None, x_tts, 0, True)
+        full.program.followers.append((twin.program, transform))
+        twins.append(Twin(condition, scale, twin.ops, twin.program))
+    return full, twins
 
 
 def asr_instructions(tok, instructions=(), speaker_labels: bool = False, context: str | None = None,
@@ -341,13 +447,23 @@ def asr(tok, codes: torch.Tensor, instructions=(), pauses: bool = False, max_tok
     return Prompt(ops, TextOnce(tok, "TRANSCRIPT", END, max_tokens))
 
 
+def asr_stream(tok, instructions=(), *, x_user: int = X_USER) -> Prompt:
+    """⟨system⟩⟨asr⟩⟨stream⟩ [" "+instruction]* ⟨user⟩ -> StreamedASR, which is fed the audio in chunks. Training
+    streamed only plain transcripts: no speaker labels, no pause marks and no earlier-text context."""
+    ops = [_t(SYSTEM, TOKENS["asr"], TOKENS["stream"])]
+    for t in _instructions(instructions):
+        _text(ops, tok.chat_text_ids(" " + t))
+    ops.append(_t(USER))
+    return Prompt(ops, StreamedASR(tok, x_user))
+
+
 def translate(tok, codes: torch.Tensor, language: str = "English", max_tokens: int = 1024, *,
               x_user: int = X_USER) -> Prompt:
     return asr(tok, codes, [TRANSLATE_INSTRUCTION.format(language=language)], max_tokens=max_tokens, x_user=x_user)
 
 
 def chat(tok, turns: Sequence[ChatTurn], task: str = "chat", max_tokens: int = 1024,
-         system: str | None = None, *, x_user: int = X_USER) -> Prompt:
+         system: str | None = None, *, x_user: int = X_USER, logprobs: int | None = None) -> Prompt:
     """⟨system⟩⟨chat|caption⟩ [" "+system] {⟨user⟩ parts ⟨assistant⟩ answer ⟨end⟩}* ⟨user⟩ parts ⟨assistant⟩ ->
     TextOnce(PLAIN). User parts in order: audio -> ⟨audio⟩ ctx(x_user), text -> " "+text.strip(). `system` is the trained
     QA system text (`chat_format.plan_qa`): task chat only, at most `SYSTEM_PROMPT_TOKENS`."""
@@ -378,7 +494,7 @@ def chat(tok, turns: Sequence[ChatTurn], task: str = "chat", max_tokens: int = 1
         else:
             raise ValueError(f"unknown role {turn.role!r}")
     ops.append(_t(ASSISTANT))
-    return Prompt(ops, TextOnce(tok, "PLAIN", END, max_tokens))
+    return Prompt(ops, TextOnce(tok, "PLAIN", END, max_tokens, logprobs))
 
 
 def generate(tok, prompt: str, max_frames: int = 30 * 15) -> Prompt:
@@ -404,6 +520,7 @@ def raw_text(tok, text: str, max_tokens: int = 256) -> Prompt:
     return Prompt([_t(BOS, *tok.text_ids(text))], TextOnce(tok, "RAW", EOS, max_tokens))
 
 
-__all__ = ["Text", "Ctx", "Span", "CtxSeg", "Rows", "Prompt", "PromptTooLong", "Reference", "HistoryTurn", "ChatTurn",
-           "build_rows", "count_rows", "shear", "tts", "tts_stream", "asr", "translate", "chat", "generate",
-           "raw_audio", "raw_text", "MAX_ROWS", "TRANSLATE_INSTRUCTION"]
+__all__ = ["Text", "Ctx", "Span", "CtxSeg", "Rows", "Prompt", "Twin", "PromptTooLong", "Reference", "HistoryTurn",
+           "ChatTurn", "build_rows", "count_rows", "shear", "tts", "tts_guided", "tts_stream", "tts_stream_guided",
+           "asr", "asr_stream", "translate", "chat", "generate", "raw_audio", "raw_text", "without_tags", "has_tags",
+           "guidance_scales", "GUIDANCE", "MAX_GUIDANCE_SCALE", "MAX_ROWS", "TRANSLATE_INSTRUCTION"]

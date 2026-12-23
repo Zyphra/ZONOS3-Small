@@ -318,6 +318,137 @@ def test_complete_text(engine):
 
 
 # ------------------------------------------------------------------------------------------------ control
+GUIDED = "Well [laughs] I did not expect that at all. Let us try again tomorrow."
+
+
+@pytest.fixture(scope="module")
+def own_voice(engine):
+    """A voice made from the model's own speech (no recorded audio needed)."""
+    pcm = engine.speak(SENTENCE, sampling={"seed": 5}).audio()
+    return engine.voice(pcm, SR, SENTENCE)
+
+
+def collect(stream) -> tuple[torch.Tensor, str, str]:
+    """(audio, text, finish reason) of a stream."""
+    from zonos3 import Audio, Done, Text
+
+    events = list(stream)
+    pcm = [e.pcm for e in events if isinstance(e, Audio)]
+    text = "".join(e.delta for e in events if isinstance(e, Text))
+    return (torch.cat(pcm) if pcm else torch.zeros(0)), text, next(e.finish_reason for e in events if isinstance(e, Done))
+
+
+def idle(engine) -> bool:
+    return all(not r.active and len(r.free_slots) == r.lm.slots and not r.committed for r in engine.replicas)
+
+
+def test_guided_speech(engine, own_voice):
+    """Each guidance scale, and all three at once (the request and three twins in step), speak the text."""
+    plain = "Well I did not expect that at all. Let us try again tomorrow."
+    for scales in ({"reference_cfg": 2.0}, {"instruction_cfg": 2.0}, {"tag_cfg": 2.0},
+                   {"reference_cfg": 2.0, "instruction_cfg": 1.5, "tag_cfg": 2.0}):
+        stream = engine.speak(GUIDED, voices=[own_voice], instructions="A calm, low voice.", sampling={"seed": 9},
+                              **scales)
+        pcm, _, finish = collect(stream)
+        assert finish == "stop" and pcm.numel() > SR, scales
+        assert wer(plain, transcript(engine, pcm)) <= 10.0, scales
+    assert idle(engine)
+    # a scale whose condition the request lacks changes nothing
+    a = engine.speak(SENTENCE, sampling={"seed": 3}).audio()
+    b = engine.speak(SENTENCE, sampling={"seed": 3}, reference_cfg=3.0, instruction_cfg=3.0, tag_cfg=3.0).audio()
+    assert a.shape == b.shape and float((a - b).abs().max()) < 1e-3
+    with pytest.raises(ValueError):
+        engine.speak(SENTENCE, tag_cfg=5.5)
+
+
+def test_cancelled_guided_request_frees_its_twins(engine, own_voice):
+    stream = engine.speak(SENTENCE * 3, voices=[own_voice], instructions="A calm, low voice.", reference_cfg=2.0,
+                          instruction_cfg=2.0)
+    for n, _ in enumerate(stream):
+        if n == 2:
+            stream.cancel()
+    deadline = time.monotonic() + 10
+    while not idle(engine) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert idle(engine)
+
+
+def test_streamed_speech_with_lookahead_and_guidance(engine, own_voice):
+    """Text that arrives while the audio is made: every word is voiced once, each chunk's preview opens the next
+    chunk, and a guidance twin is given the same chunks. (What the model then says is not asserted: from a few words
+    at a time it loses or repeats words now and then, less often with a preview than without.)"""
+    pieces = ("The quick brown fox jumps over the lazy dog, ", "and then it runs back home ", "before the rain begins.")
+    for kw in ({"lookahead": 2}, {"lookahead": 1, "tag_cfg": 2.0}):
+        fed = engine.speak_stream(voices=[own_voice], sampling={"seed": 4}, **kw)
+        logs = []
+        for program in (fed._program, *(twin for twin, _ in fed._program.followers)):
+            log, start = [], program._start_chunk
+            program._start_chunk = lambda text, eot, ahead, frames, log=log, start=start: (
+                log.append((text, eot, ahead)), start(text, eot, ahead, frames))[1]
+            logs.append(log)
+        out: list = []
+        reader = threading.Thread(target=lambda: out.append(collect(fed)))
+        reader.start()
+        for piece in pieces:
+            fed.feed(piece)
+            time.sleep(0.8)
+        fed.end()
+        reader.join()
+        chunks = logs[0]
+        assert out[0][2] == "stop" and out[0][0].numel() > 2 * SR, kw
+        assert " ".join(text for text, _, _ in chunks).split() == SENTENCE.split(), chunks
+        assert len(chunks) > 1 and chunks[-1][1] and not chunks[-1][2], chunks
+        assert all(0 < len(ahead.split()) <= kw["lookahead"] and nxt[0].startswith(ahead)
+                   for (_, _, ahead), nxt in zip(chunks, chunks[1:])), chunks
+        assert all(log == chunks for log in logs[1:]) and len(logs) == len(kw), kw
+    assert idle(engine)
+
+
+def test_transcribe_stream(engine):
+    """Audio fed in pieces of any length gives the transcript of the whole clip, and text comes before the end."""
+    pcm = engine.speak(SENTENCE + " Nobody spoke much until the first boat pushed away from the dock.",
+                       sampling={"seed": 6}).audio()
+    wave = resample(pcm, SR, 16000)
+    whole = engine.transcribe(wave, 16000).text()
+    for seconds, final in ((0.5, True), (2.0, True), (2.0, False), (2.0, False)):     # the repeat is fed at once
+        stream = engine.transcribe_stream()
+        step = int(seconds * 16000)
+        early = None
+        for lo in range(0, len(wave), step):
+            last = lo + step >= len(wave)
+            if last and early is None:
+                time.sleep(2.0)                                 # the text of the earlier pieces is written by now
+                early = stream.undelivered_events
+            stream.feed(wave[lo:lo + step], 16000, final=final and last)
+        if not final:
+            stream.end()
+        _, text, finish = collect(stream)
+        assert finish == "stop" and early > 0
+        assert wer(whole, text) <= 10.0, (seconds, final, text)
+    empty = engine.transcribe_stream()
+    empty.end()
+    assert empty.text() == ""
+
+
+def test_chat_logprobs(engine):
+    import math
+
+    from zonos3 import Logprob, Text, Turn
+
+    turns = [Turn("user", ["What is the capital of France? Answer in one sentence."])]
+    events = list(engine.chat(turns, sampling={"temperature": 0.0}, max_tokens=40, top_logprobs=5))
+    reports = [e for e in events if isinstance(e, Logprob)]
+    text = "".join(e.delta for e in events if isinstance(e, Text))
+    assert reports and b"".join(r.token for r in reports).decode() == text
+    assert text == engine.chat(turns, sampling={"temperature": 0.0}, max_tokens=40).text()
+    for r in reports:
+        assert len(r.top) == 5 and r.logprob <= 0 and r.top[0] == (r.token, r.logprob)     # greedy: the likeliest
+        assert [lp for _, lp in r.top] == sorted((lp for _, lp in r.top), reverse=True)
+        assert sum(math.exp(lp) for _, lp in r.top) <= 1 + 1e-4
+    with pytest.raises(ValueError):
+        engine.chat(turns, top_logprobs=101)
+
+
 def test_cancel_stops_a_stream(engine):
     from zonos3 import Audio
 

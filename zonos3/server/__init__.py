@@ -10,7 +10,8 @@ Contract
   loop). Admission failures raise ``Overloaded``; prompt/audio problems raise ``PromptTooLong``/``InvalidAudio``
   (any ``EngineError``/``ValueError`` maps to HTTP 400, ``Overloaded`` to 429, ``EngineFailure`` (an internal
   failure, raised or ending a stream) to 500).
-* A ``Stream`` yields ``Audio(pcm float32 [n] @ 44.1 kHz)`` / ``Text(delta)`` events and ends with exactly one
+* A ``Stream`` yields ``Audio(pcm float32 [n] @ 44.1 kHz)`` / ``Text(delta)`` events (and, for ``chat`` with
+  ``top_logprobs``, a ``Logprob`` before the text of each token) and ends with exactly one
   ``Done(finish_reason, usage)``, ``usage = {"input_tokens", "output_tokens", "total_tokens"}``. ``cancel()`` (called
   on client disconnect) must make the stream end promptly (``Done("cancelled")`` or end of iteration).
 * ``sampling`` is ``None`` or a ``dict`` holding only the fields the client set, a subset of ``temperature``,
@@ -68,6 +69,16 @@ class FedStreamLike(Protocol):
     def cancel(self) -> None: ...
 
 
+@runtime_checkable
+class AudioFedStreamLike(Protocol):
+    """A ``Stream`` whose audio is supplied in chunks (``Engine.transcribe_stream``). ``feed`` encodes the chunk: the
+    server calls it from a worker thread."""
+
+    def feed(self, wave, sample_rate: int, final: bool = False) -> None: ...
+    def end(self) -> None: ...
+    def cancel(self) -> None: ...
+
+
 class MetricsSink(Protocol):
     def observe_step(self, seconds: float) -> None: ...
     def add_rows(self, kind: str, n: int) -> None: ...
@@ -88,11 +99,18 @@ class EngineAPI(Protocol):
 
     def speak(self, text: str, *, voices: Sequence[VoiceLike] = (), instructions: str | None = None,
               pauses: bool = False, history: Sequence[HistoryTurn] = (),
-              sampling: Mapping[str, Any] | None = None, max_seconds: float | None = None): ...
+              sampling: Mapping[str, Any] | None = None, max_seconds: float | None = None,
+              language: str | None = None, reference_cfg: float | None = None,
+              instruction_cfg: float | None = None, tag_cfg: float | None = None): ...
 
     def speak_stream(self, *, voices: Sequence[VoiceLike] = (), instructions: str | None = None,
                      pauses: bool = False, sampling: Mapping[str, Any] | None = None,
-                     max_seconds: float | None = None) -> FedStreamLike: ...
+                     max_seconds: float | None = None, language: str | None = None, lookahead: int = 1,
+                     reference_cfg: float | None = None, instruction_cfg: float | None = None,
+                     tag_cfg: float | None = None) -> FedStreamLike: ...
+
+    def transcribe_stream(self, *, instructions: Sequence[str] = (), sampling: Mapping[str, Any] | None = None,
+                          max_seconds: float | None = None) -> AudioFedStreamLike: ...
 
     def transcribe(self, wave, sample_rate: int, *, instructions: Sequence[str] = (), context: str | None = None,
                    speaker_labels: bool = False, pauses: bool = False, sampling: Mapping[str, Any] | None = None,
@@ -102,7 +120,8 @@ class EngineAPI(Protocol):
                   sampling: Mapping[str, Any] | None = None, max_tokens: int | None = None): ...
 
     def chat(self, turns: Sequence[ChatTurn], *, task: str = "chat", system: str | None = None,
-             sampling: Mapping[str, Any] | None = None, max_tokens: int = 1024): ...
+             sampling: Mapping[str, Any] | None = None, max_tokens: int = 1024,
+             top_logprobs: int | None = None): ...
 
     def generate_audio(self, prompt: str, *, sampling: Mapping[str, Any] | None = None,
                        max_seconds: float = 30): ...
@@ -134,4 +153,4 @@ class EngineAPI(Protocol):
         ``/health`` answers 503 ``{"status": "failed", "reason": ...}`` while it is set."""
 
 
-__all__ = ["ChatTurn", "EngineAPI", "FedStreamLike", "HistoryTurn", "MetricsSink", "VoiceLike", "VoicesSync"]
+__all__ = ["AudioFedStreamLike", "ChatTurn", "EngineAPI", "FedStreamLike", "HistoryTurn", "MetricsSink", "VoiceLike", "VoicesSync"]

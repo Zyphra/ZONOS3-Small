@@ -9,8 +9,8 @@ chat, sound generation, raw audio and text continuation on NVIDIA Hopper.
 from __future__ import annotations
 
 _EXPORTS = {
-    "Engine": "engine", "Voice": "engine", "Turn": "engine", "FedStream": "engine",
-    "Stream": "stream", "Audio": "stream", "Text": "stream", "Done": "stream",
+    "Engine": "engine", "Voice": "engine", "Turn": "engine", "FedStream": "engine", "AudioFedStream": "engine",
+    "Stream": "stream", "Audio": "stream", "Text": "stream", "Logprob": "stream", "Done": "stream",
     "EngineError": "stream", "PromptTooLong": "stream", "Overloaded": "stream", "InvalidAudio": "stream",
     "Sampling": "sampling", "ModelConfig": "config",
 }

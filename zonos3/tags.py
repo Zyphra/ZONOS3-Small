@@ -1,15 +1,19 @@
-"""Non-speech tags spelled the way the model was trained on them.
+"""Request text cleaned of markup, with its bracket tags left as written.
 
-Every training transcript went through the loader's tag normalization, so the model knows each event under one
-``[Canonical]`` spelling: ``[laughs]``, ``<laugh>`` and ``[LAUGHING]`` all became ``[Laughter]`` (65 events, ``TAG_VOCAB``),
-lowercase bracketed events got Title Case (``[door slams]`` -> ``[Door Slams]``), and markup, ``**bold**`` and
-invisible characters were removed. ``normalize`` applies the same to request text, so a tag works whichever common
-spelling it is written in. ``[speaker:k]``, ``[speaker k]``, ``[backchannel:speaker:k]`` and ``[pause:x]`` pass through.
+A square-bracket tag is plain text to the model, and the training text holds each one in many spellings: the 251 most
+frequent tags of the 2026-12-01 tag census include ``[Laughter]``, ``[laugh]`` and ``[laughs]``, ``[breath]``,
+``[Whispering]`` and ``[calm neutral tone]``. ``normalize`` therefore passes every ``[tag]`` through exactly as typed,
+as the sglang-omni server does: respelling one (``[breath]`` -> ``[Breath]``) would replace a spelling the model
+learned with one it rarely or never saw. ``[speaker:k]``, ``[speaker k]``, ``[backchannel:speaker:k]`` and
+``[pause:x]`` pass through too; they are the only tags that become control tokens (``tokenizer.chat_text_ids``).
 
-Port of the corpus-independent part of ``normalize_transcript_tags`` in the training code (lingua
-``apps/zonos/transcript_tags.py``, brackets-v1, 2026-11-27). Left out: the per-corpus rules, the UTF-16 repair and the
-game-template filter. One deliberate difference: training drops speaker labels of other formats (``[Speaker 1]``,
-``[SPEAKER_1]``) as unverified; in a request they are meant, so numbered ones become ``[speaker 1]`` first.
+What ``normalize`` changes is everything that is not a square-bracket tag: markup (``<b>``, ``<br>``), ``**bold**``,
+ruby annotations, hex colour codes and invisible characters are removed; an event written in another notation takes
+its bracket form (``<laugh>`` and ``［笑］`` -> ``[Laughter]``, ``TAG_VOCAB``); ``*[gasps]*`` loses its asterisks; and
+numbered speaker labels of other formats (``[Speaker 1]``, ``[SPEAKER_1]``) become ``[speaker 1]``.
+
+The markup rules are a port of the corpus-independent part of ``normalize_transcript_tags`` in the training code
+(brackets-v1, 2026-11-27).
 """
 
 from __future__ import annotations
@@ -75,7 +79,6 @@ _FUZZY_KEYS = ("hesitation", "unintelligible", "unintelligiblespeech")
 _FILLED = {"um", "uh", "uhm", "umm", "er", "erm", "eh", "ah", "hm", "hmm", "mm", "mmm", "mhm", "uhhuh", "èè", "ɛɛ",
            "ee", "aa", "oo"}
 
-_SPEAKER = re.compile(r"\[speaker \d{1,2}\]")
 _SPEAKER_VARIANT = re.compile(r"\[(?:Speaker|SPEAKER)[ _:]?(\d{1,2})\]|\[speaker_?(\d{1,2})\]")
 _FOREIGN_SPEAKER = re.compile(r"<spk:\s?\d+>|\[(?:SPEAKER|Speaker)[ _]?(?:\d{1,2}|[A-Z])\]|\[speaker_\d{1,2}\]|"
                               r"(?m:^[ \t]*\*\*[^*\n]{1,40}:\*\*[ \t]*)")
@@ -145,19 +148,9 @@ def _angle(m: re.Match) -> str:
 
 
 def _square(m: re.Match) -> str:
-    whole, inner = m.group(0), m.group(1)
-    if _SPEAKER.fullmatch(whole):
-        return whole
-    if not inner.strip():
+    if not m.group(1).strip():
         return _gap(m)                            # "[ ]"
-    canon = canonical_tag(inner)
-    if canon:
-        return canon
-    core = inner.strip()
-    glued = m.start() > 0 and m.string[m.start() - 1].isalnum()   # retard[s]: an editorial insert, not a tag
-    if not glued and len(core) >= 3 and _EVENT_LIKE.fullmatch(core) and core[:1].islower():
-        return "[" + _title(core) + "]"           # subtitle-style [door slams] -> [Door Slams]
-    return whole                                  # anything else in [] stays as written ([Illustration: ...])
+    return m.group(0)                             # a tag reaches the model as written (module doc)
 
 
 def _fullwidth(m: re.Match) -> str:
@@ -166,7 +159,7 @@ def _fullwidth(m: re.Match) -> str:
 
 
 def normalize(text: str) -> str:
-    """``text`` with its tags in the trained spelling (module doc)."""
+    """``text`` without markup, its square-bracket tags as written (module doc)."""
     if not text:
         return text
     text = text.translate(_DROP_CHARS)

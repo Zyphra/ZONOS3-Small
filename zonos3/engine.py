@@ -31,12 +31,13 @@ from . import program as prog
 from . import safetensors
 from .config import FRAME_RATE, SAMPLE_RATE, SAMPLES_PER_FRAME, ModelConfig
 from .hub import DEFAULT_REPO_ID, resolve_artifact
-from .stream import Audio, Done, EngineError, EngineFailure, InvalidAudio, Overloaded, PromptTooLong, Stream, Text
+from .stream import (Audio, Done, EngineError, EngineFailure, InvalidAudio, Logprob, Overloaded, PromptTooLong,
+                     Stream, Text)
 
 log = logging.getLogger("zonos3.engine")
 
 __all__ = [
-    "Engine", "Voice", "Turn", "Stream", "FedStream", "Audio", "Text", "Done",
+    "Engine", "Voice", "Turn", "Stream", "FedStream", "AudioFedStream", "Audio", "Text", "Logprob", "Done",
     "EngineError", "EngineFailure", "PromptTooLong", "Overloaded", "InvalidAudio",
 ]
 
@@ -47,6 +48,10 @@ BACKPRESSURE_SECONDS = 30.0
 BACKPRESSURE_EVENTS = 256
 LEAD_SECONDS = 0.5
 STREAM_SECONDS = 300.0                # default length budget of a streamed-TTS session
+MAX_TOP_LOGPROBS = 100                # most alternatives reported per generated text token
+MIN_STREAM_CHUNK_SECONDS = 0.1        # shortest final chunk of a streamed transcription (less audio is dropped)
+MIN_STREAM_CHUNK_FRAMES = 8           # fed audio is given to the model once it holds this many whole frames (the
+                                      # shortest chunk of training's fixed cuts, 0.53 s; 0.37 s chunks lost words)
 CONTINUE_CONTEXT_SECONDS = 8.0        # mirrored audio encoded after a clip to continue (see Engine.continue_audio)
 CODEC_BUCKETS = (16, 8, 4, 2, 1)
 STALL_SECONDS = 60.0                  # a worker thread without progress this long fails Engine.health
@@ -99,6 +104,27 @@ class FedStream(Stream):
         self._on_feed(self, "", True)
 
 
+class AudioFedStream(Stream):
+    """Stream of a streamed transcription; the audio is fed in chunks."""
+
+    def __init__(self, request_id: str, on_cancel, on_feed):
+        super().__init__(request_id, on_cancel)
+        self._on_feed = on_feed
+        self._feed_lock = threading.Lock()
+        self._tail = None                       # fed samples past the last whole frame given to the model
+        self._rate: int | None = None
+        self._closed_audio = False
+
+    def feed(self, wave, sample_rate: int, final: bool = False) -> None:
+        """The next piece of audio, of any length (blocks while it is encoded). `final` marks the last one: the
+        model then writes all the text that is left."""
+        self._on_feed(self, wave, sample_rate, final, False)
+
+    def end(self) -> None:
+        """No more audio (after a chunk that was not fed as final)."""
+        self._on_feed(self, None, 0, False, True)
+
+
 # ------------------------------------------------------------------------------------------------- requests
 @dataclass
 class Request:
@@ -112,6 +138,8 @@ class Request:
     cache_key: str | None = None
     audio: bool = True                      # the program emits audio (needs a codec slot)
     arrival: float = field(default_factory=time.monotonic)
+    twins: list = field(default_factory=list)   # guidance twins (Request), admitted and stepped with this request
+    scale: float = 1.0                      # a twin's guidance scale
 
 
 @dataclass
@@ -129,6 +157,19 @@ class Active:
     sampled: int = 0
     finished: str | None = None
     codec_done: bool = False
+    guided: "Active | None" = None          # a twin: the request it guides
+    twins: list = field(default_factory=list)   # a guided request: its twins still in step
+
+    @property
+    def grouped(self) -> bool:
+        """Part of a guided group, whose members sample only together, in one decode step."""
+        return self.guided is not None or bool(self.twins)
+
+    @property
+    def head_is_context(self) -> bool:
+        """The next row is a context row fed during generation: it needs a prefill (its embedding is an override)."""
+        pending = self.req.program.pending
+        return self.prompt_left == 0 and bool(pending) and isinstance(pending[0], tuple)
 
     @property
     def prompt_left(self) -> int:
@@ -140,6 +181,8 @@ class Active:
 
     @property
     def urgent(self) -> bool:
+        if self.guided is not None:             # a twin is as urgent as the request that waits for it
+            return self.guided.urgent
         return self.req.audio and self.t_first_audio is None
 
 
@@ -371,9 +414,19 @@ class Replica:
         if self._backpressured(a):
             return False
         mode = a.req.program.mode
+        if a.grouped:                           # its last row (a prompt row or a program row) waits for the group
+            return a.pending > 1 or mode == prog.Mode.DONE or self._group_ready(a.guided or a)
         if a.prompt_left > 0 or a.pending > 1 or mode == prog.Mode.DONE:
             return True
         return a.pending == 1 and mode in (prog.Mode.AUDIO, prog.Mode.TEXT)
+
+    def _group_ready(self, leader: Active) -> bool:
+        """Whether a guided request and its twins all stand one row before the same sampled audio row."""
+        if leader.finished or self._backpressured(leader):
+            return False
+        members = (leader, *leader.twins)
+        # modes first: reading the leader's lets it queue a chunk that arrived, for itself and its twins
+        return all([a.req.program.mode == prog.Mode.AUDIO for a in members]) and all(a.pending == 1 for a in members)
 
     def _backpressured(self, a: Active) -> bool:
         s = a.req.stream
@@ -407,8 +460,11 @@ class Replica:
                 if not self.queue:
                     return
                 req = self.queue[0]
-                need_pages = -(-(int(req.tokens.shape[0]) + req.max_new_rows) // 128)
-                if sum(self.committed.values()) + need_pages > lm.kv_pages:
+                members = [req, *req.twins]     # a guided request is admitted with its twins or not at all
+                need_pages = [-(-(int(r.tokens.shape[0]) + r.max_new_rows) // 128) for r in members]
+                if len(members) > len(self.free_slots):
+                    return
+                if sum(self.committed.values()) + sum(need_pages) > lm.kv_pages:
                     return
                 codec_slot = None
                 if req.audio:
@@ -416,19 +472,28 @@ class Replica:
                     if codec_slot is None:
                         return
                 self.queue.popleft()
-            slot = self.free_slots.pop()
-            self.committed[slot] = need_pages
-            a = Active(req=req, slot=slot, codec_slot=codec_slot, uniforms=self.engine._uniforms(req.sampling),
-                       t_admit=time.monotonic())
-            self.active[slot] = a
+            group = []
+            for r, pages in zip(members, need_pages):
+                slot = self.free_slots.pop()
+                self.committed[slot] = pages
+                a = Active(req=r, slot=slot, codec_slot=codec_slot if r is req else None,
+                           uniforms=self.engine._uniforms(r.sampling), t_admit=time.monotonic())
+                self.active[slot] = a
+                group.append(a)
+            for twin in group[1:]:
+                twin.guided = group[0]
+                group[0].twins.append(twin)
             if codec_slot is not None:
                 with self.codec_cond:           # the codec thread iterates codec_frames under this lock
                     self.codec_frames[codec_slot] = []
-            try:
-                self._prepare(a)
-            except Exception as exc:
-                log.exception("admission failed")
-                self._finish(a, None, error=exc)
+            for a in group:
+                if a.finished:                  # a twin of a request whose admission failed
+                    continue
+                try:
+                    self._prepare(a)
+                except Exception as exc:
+                    log.exception("admission failed")
+                    self._finish(a, None, error=exc)
 
     def _prepare(self, a: Active) -> None:
         req = a.req
@@ -438,15 +503,18 @@ class Replica:
                 self.lm.restore(a.slot, snap)
                 a.cursor = req.cache_cut
         if req.ctx:
-            from .refcomp import refcomp_rows
-
             segs = [s for s in req.ctx if s.row + s.rows > a.cursor]
             if segs:
-                dev = self.lm.first.device
-                rows = refcomp_rows(self.engine.refcomp_weights[dev], [(s.codes, s.x) for s in segs],
-                                    self.engine.cfg, dev, rope=self.lm.first.rope)
+                rows = self._context_rows([(s.codes, s.x) for s in segs])
                 idx = torch.cat([torch.arange(s.row, s.row + s.rows) for s in segs])
                 a.override, a.override_rows = rows, idx
+
+    def _context_rows(self, clips: list) -> torch.Tensor:
+        """Reference-encoder rows (bf16 [rows, dim], first LM device) of ``clips``, a list of (codes or latents, x)."""
+        from .refcomp import refcomp_rows
+
+        dev = self.lm.first.device
+        return refcomp_rows(self.engine.refcomp_weights[dev], clips, self.engine.cfg, dev, rope=self.lm.first.rope)
 
     # --------------------------------------------------------------------------------------- prefill
     def _prefill_phase(self) -> None:
@@ -454,7 +522,8 @@ class Replica:
 
         lm = self.lm
         cands = [a for a in self.active.values()
-                 if not a.finished and not self._backpressured(a) and (a.prompt_left > 0 or a.pending > 1)]
+                 if not a.finished and not self._backpressured(a)
+                 and (a.pending > 1 or (not a.grouped and (a.prompt_left > 0 or a.head_is_context)))]
         if not cands:
             return
         urgent = [a for a in cands if a.urgent]
@@ -468,8 +537,9 @@ class Replica:
         for a in order:
             if budget <= 0:
                 break
-            k = min(a.pending, budget)
-            if not self._room(a, k):
+            # a guided group samples in a decode step, all members at once: each keeps its last row for it
+            k = min(a.pending - 1 if a.grouped else a.pending, budget)
+            if k < 1 or not self._room(a, k):
                 continue
             if a.req.cache_cut is not None and a.cursor < a.req.cache_cut:
                 k = min(k, a.req.cache_cut - a.cursor)
@@ -477,9 +547,13 @@ class Replica:
             items.append(PrefillItem(slot=a.slot, tokens=rows, override=ov, override_rows=ov_rows))
             takers.append(a)
             budget -= k
-        # sampling wanted for streams whose rows are all consumed after this call
+        if not items:
+            return
+        # sampling wanted for streams whose rows are all consumed after this call. The mode is read first: reading
+        # it lets a fed program queue the rows of a chunk that arrived meanwhile, which must be fed before sampling.
         for it, a in zip(items, takers):
-            it.want = a.pending == 0 and a.req.program.mode in (prog.Mode.AUDIO, prog.Mode.TEXT)
+            mode = a.req.program.mode
+            it.want = mode in (prog.Mode.AUDIO, prog.Mode.TEXT) and a.pending == 0
         t0 = time.monotonic()
         hidden_rows = lm.prefill(items)
         self.rows_prefill += sum(int(it.tokens.shape[0]) for it in items)
@@ -506,26 +580,48 @@ class Replica:
                     ov = a.override[m.to(a.override.device)]
                     ov_rows = a.override_rows[m] - lo
             a.cursor = hi
-        for _ in range(k - n_prompt):
-            parts.append(a.req.program.pending.popleft().view(1, -1))
+        fed, fed_rows = [], []
+        for i in range(n_prompt, k):
+            row = a.req.program.pending.popleft()
+            if isinstance(row, tuple):          # a context row fed during generation (program.ContextChunk)
+                row, chunk, j = row
+                if chunk.rows is None:
+                    chunk.rows = self._context_rows([(chunk.codes, chunk.x)])
+                fed.append(chunk.rows[j])
+                fed_rows.append(i)
+            parts.append(row.view(1, -1))
+        if fed:
+            ov = torch.stack(fed) if ov is None else torch.cat([ov, torch.stack(fed)])
+            fed_rows = torch.tensor(fed_rows, dtype=torch.long)
+            ov_rows = fed_rows if ov_rows is None else torch.cat([ov_rows, fed_rows])
         return torch.cat(parts).to(torch.int64), ov, ov_rows
 
     # --------------------------------------------------------------------------------------- decode
     def _decode_phase(self) -> None:
         lm = self.lm
-        runnable = [a for a in self.active.values()
-                    if not a.finished and not self._backpressured(a) and a.prompt_left == 0 and a.pending == 1
-                    and a.req.program.mode in (prog.Mode.AUDIO, prog.Mode.TEXT) and self._room(a, 1)]
-        if not runnable:
+        # units that step together: a request alone, or a guided request with its twins
+        units = []
+        for a in list(self.active.values()):
+            if a.finished or a.guided is not None:
+                continue
+            if a.twins:
+                if self._group_ready(a) and all([self._room(m, 1) for m in (a, *a.twins)]) and not a.finished:
+                    units.append([a, *a.twins])
+            elif (not self._backpressured(a) and a.req.program.mode in (prog.Mode.AUDIO, prog.Mode.TEXT)   # mode first
+                    and a.prompt_left == 0 and a.pending == 1 and not a.head_is_context and self._room(a, 1)):
+                units.append([a])
+        if not units:
             return
         now = time.monotonic()
-        urgent = [a for a in runnable if a.urgent]
-        batch = runnable
+        urgent = [u for u in units if u[0].urgent]
         if urgent:
             others = [a for a in self.active.values() if a.req.audio and not a.urgent and not a.finished]
             if all(self._lead(a, now) >= LEAD_SECONDS for a in others):
-                batch = urgent
-        batch = batch[: lm.max_streams]
+                units = urgent
+        batch = []
+        for u in units:
+            if len(batch) + len(u) <= lm.max_streams:
+                batch += u
         tokens = torch.stack([self._take_rows(a, 1)[0][0] for a in batch])
         t0 = time.monotonic()
         lm.step_prepare([a.slot for a in batch], tokens)
@@ -552,8 +648,15 @@ class Replica:
     def _sample(self, streams: list[Active], hidden_rows: list[int]) -> None:
         from .lm import AUDIO, TEXT, HeadRow
 
+        row_of = {id(a): r for a, r in zip(streams, hidden_rows)}
         groups = {AUDIO: [], TEXT: []}
+        guided = []
         for a, r in zip(streams, hidden_rows):
+            if a.guided is not None:
+                continue                        # a twin: sampled with the request it guides
+            if a.twins:
+                guided.append(a)
+                continue
             kind = AUDIO if a.req.program.mode == prog.Mode.AUDIO else TEXT
             groups[kind].append((a, r))
         for kind, members in groups.items():
@@ -569,13 +672,51 @@ class Replica:
                     mask, force = a.req.program.text_controls()
                     rows.append(HeadRow(a.slot, a.req.sampling, draws, int(force), mask=mask))
             ids = self.lm.heads.sample(kind, [r for _, r in members], rows)
-            for (a, _), row in zip(members, ids):
+            reports = self._logprobs(members, rows, ids) if kind == TEXT else {}
+            for i, ((a, _), row) in enumerate(zip(members, ids)):
                 a.sampled += 1
                 if kind == AUDIO:
                     events = a.req.program.on_audio(row)
                 else:
                     events = a.req.program.on_text(int(row[0]))
+                    if i in reports and not (events and isinstance(events[-1], prog.Finished)
+                                             and events[-1].reason == "stop"):
+                        a.req.stream._put(reports[i])       # the stop token is not part of the answer
                 self._dispatch(a, events)
+        for a in guided:
+            self._sample_guided(a, [row_of[id(m)] for m in (a, *a.twins)])
+
+    def _sample_guided(self, a: Active, hidden_rows: list[int]) -> None:
+        """One audio row of a guided request, drawn from ``full + sum((scale - 1) * (full - twin))`` over its twins'
+        soft-capped logits (classifier-free guidance); the request and every twin are fed the row."""
+        twins = list(a.twins)
+        force, allow = a.req.program.audio_controls()
+        codes = self.lm.heads.sample_guided(hidden_rows, [t.req.scale for t in twins], a.slot, a.req.sampling,
+                                            a.uniforms.next(), force.tolist(), allow.tolist())
+        for t in twins:                         # before the request: a streamed leader then gives them its next chunk
+            t.sampled += 1
+            t.req.program.on_audio(codes)
+        a.sampled += 1
+        self._dispatch(a, a.req.program.on_audio(codes))
+
+    def _logprobs(self, members: list, rows: list, ids: torch.Tensor) -> dict[int, Logprob]:
+        """For the text rows just sampled whose program asks for them: the token's log-probability and the likeliest
+        alternatives, at temperature 1 over the ids the program may write."""
+        from .tokenizer import token_bytes
+
+        asking = [i for i, (a, _) in enumerate(members) if a.req.program.logprobs is not None and int(rows[i].force) < 0]
+        if not asking:
+            return {}
+        count = max(members[i][0].req.program.logprobs for i in asking)
+        chosen, top, top_ids = self.lm.heads.text_logprobs(asking, [rows[i].mask for i in asking],
+                                                           [int(ids[i][0]) for i in asking], count)
+        tok = self.engine.tokenizer
+        out = {}
+        for j, i in enumerate(asking):
+            n = members[i][0].req.program.logprobs
+            out[i] = Logprob(token_bytes(tok, int(ids[i][0])), chosen[j],
+                             [(token_bytes(tok, t), lp) for t, lp in zip(top_ids[j][:n], top[j][:n])])
+        return out
 
     def _dispatch(self, a: Active, events: list) -> None:
         for ev in events:
@@ -601,6 +742,16 @@ class Replica:
         self.committed.pop(a.slot, None)
         self.active.pop(a.slot, None)
         self.free_slots.append(a.slot)
+        if a.guided is not None:                # a twin: its request goes on without that guidance
+            if a in a.guided.twins:
+                a.guided.twins.remove(a)
+                if not a.guided.finished:
+                    log.warning("request %s goes on without part of its guidance: a twin ended (%s)",
+                                a.guided.req.stream.request_id, error or reason)
+            return
+        for twin in list(a.twins):
+            a.twins.remove(twin)
+            self._finish(twin, "stop")
         if a.codec_slot is not None and error is None and reason != "cancelled":
             with self.codec_cond:
                 self.codec_queue.append((a, usage))
@@ -1018,21 +1169,28 @@ class Engine:
             raise EngineError("engine is closed")
         if sum(len(r.queue) for r in self.replicas) >= self.max_queue:
             raise Overloaded("request queue is full")
-        n = int(req.tokens.shape[0])
-        if n + 1 > self.cfg.max_seqlen:
-            raise PromptTooLong(f"prompt has {n} rows; the model accepts {self.cfg.max_seqlen}")
-        req.max_new_rows = min(req.max_new_rows, self.cfg.max_seqlen - n)
+        for r in (req, *req.twins):
+            n = int(r.tokens.shape[0])
+            if n + 1 > self.cfg.max_seqlen:
+                raise PromptTooLong(f"prompt has {n} rows; the model accepts {self.cfg.max_seqlen}")
+            r.max_new_rows = min(r.max_new_rows, self.cfg.max_seqlen - n)
         replica = min(self.replicas, key=lambda r: r.load)
+        if 1 + len(req.twins) > replica.lm.slots:
+            raise EngineError(f"a request with {len(req.twins)} guidance scales needs {1 + len(req.twins)} streams; "
+                              f"the engine runs {replica.lm.slots}")
         req.stream._replica = replica
         replica.submit(req)
         return req.stream
 
     def _request(self, ops, program, sampling, *, audio: bool, max_new_rows: int, cut: int = 0,
-                 stream: Stream | None = None) -> Stream:
+                 stream: Stream | None = None, twins: Sequence = ()) -> Stream:
+        """Queue a request. `twins` (``prompt.Twin``) are its guidance twins: each runs in a stream slot of its own
+        beside the request and never samples."""
         from . import prompt
 
         try:
             rows = prompt.build_rows(ops)
+            twin_rows = [prompt.build_rows(t.ops) for t in twins]
         except prompt.PromptTooLong as exc:
             raise PromptTooLong(str(exc)) from None
         stream = stream or self._new_stream()
@@ -1047,6 +1205,22 @@ class Engine:
                 cut_rows = None
         req = Request(stream=stream, tokens=rows.tokens, ctx=rows.ctx, program=program, sampling=sampling,
                       max_new_rows=max_new_rows, cache_cut=cut_rows, cache_key=key, audio=audio)
+        def shares_prefix(r) -> bool:
+            """Whether twin rows ``r`` open with the request's cached prefix (the same voices)."""
+            mine = [c for c in rows.ctx if c.row < cut_rows]
+            theirs = [c for c in r.ctx if c.row < cut_rows]
+            return (int(r.tokens.shape[0]) >= cut_rows and torch.equal(r.tokens[:cut_rows], rows.tokens[:cut_rows])
+                    and len(mine) == len(theirs)
+                    and all(a.codes is b.codes and (a.row, a.rows, a.x) == (b.row, b.rows, b.x)
+                            for a, b in zip(mine, theirs)))
+
+        # A twin's text rows can differ in number from the request's (a tag twin has fewer): the same row budget. A
+        # twin with the request's voices starts from the same prefix snapshot, so the two differ only where their
+        # prompts do: prefilled apart, equal prompts gave logits up to several units apart, which guidance amplifies.
+        req.twins = [Request(stream=self._new_stream(), tokens=r.tokens, ctx=r.ctx, program=t.program,
+                             sampling=sampling, max_new_rows=max_new_rows, audio=False, scale=float(t.scale),
+                             **({"cache_cut": cut_rows, "cache_key": key} if key and shares_prefix(r) else {}))
+                     for t, r in zip(twins, twin_rows)]
         return self._dispatch(req)
 
     def _voices(self, voices) -> list[Voice]:
@@ -1061,9 +1235,9 @@ class Engine:
 
     @staticmethod
     def _request_text(language: str | None) -> Callable[[str], str]:
-        """How request text is prepared for the model: its tags in the trained spelling (``tags.normalize``:
-        ``[laughs]`` -> ``[Laughter]``, markup removed), then with `language` its spoken form (``textnorm``), and
-        without pause tags shorter than any trained pause (``prompt.drop_short_pauses``)."""
+        """How request text is prepared for the model: markup removed and bracket tags kept as written
+        (``tags.normalize``), then with `language` its spoken form (``textnorm``), and without pause tags shorter than
+        any trained pause (``prompt.drop_short_pauses``)."""
         from . import prompt, tags, textnorm
 
         code = textnorm.language_code(language)
@@ -1072,12 +1246,21 @@ class Engine:
         return lambda t: prompt.drop_short_pauses(textnorm.normalize(tags.normalize(t), code))
 
     def speak(self, text: str, *, voices=(), instructions: str | None = None, pauses: bool = False,
-              history=(), sampling=None, max_seconds: float | None = None, language: str | None = None) -> Stream:
-        """Speech for `text`. Tags are respelled as trained (``[laughs]`` -> ``[Laughter]``); with `language` (a code
-        such as ``"de"`` or a name such as ``"German"``) the text and the history turns are then normalized to their
-        spoken form ("$5" -> "five dollars"). A quotation mark enclosing the text is dropped."""
+              history=(), sampling=None, max_seconds: float | None = None, language: str | None = None,
+              reference_cfg: float | None = None, instruction_cfg: float | None = None,
+              tag_cfg: float | None = None) -> Stream:
+        """Speech for `text`. Bracket tags reach the model as written; with `language` (a code such as ``"de"`` or a
+        name such as ``"German"``) the text and the history turns are normalized to their spoken form ("$5" -> "five
+        dollars"). A quotation mark enclosing the text is dropped.
+
+        `reference_cfg`, `instruction_cfg` and `tag_cfg` are classifier-free guidance scales in [1, 5] (1 or None:
+        off) toward the voices, the instructions and the expressive bracket tags of the text. Each scale above 1 whose
+        condition the request has runs the request a second time without that condition, in a stream slot of its own,
+        and every audio row is drawn from ``full + (scale - 1) * (full - without)`` of the soft-capped logits, summed
+        over the active scales."""
         from . import prompt
 
+        scales = prompt.guidance_scales(reference_cfg, instruction_cfg, tag_cfg)
         prepare = self._request_text(language)
         text = prompt.drop_enclosing_quote(prepare(text))
         if not text:
@@ -1085,28 +1268,35 @@ class Engine:
         history = [dataclasses.replace(h, text=prepare(h.text)) for h in history]
         max_frames = (math.ceil(max_seconds * FRAME_RATE) if max_seconds is not None
                       else prog.chunk_max_frames(text))
-        ops, program, cut = prompt.tts(self.tokenizer, text, voices=self._voices(voices), instructions=instructions,
-                                       pauses=pauses, history=history, max_frames=max_frames,
-                                       x_tts=self.cfg.refcomp_x_tts)
+        (ops, program, cut), twins = prompt.tts_guided(
+            self.tokenizer, text, voices=self._voices(voices), instructions=instructions, pauses=pauses,
+            history=history, max_frames=max_frames, x_tts=self.cfg.refcomp_x_tts, scales=scales)
         return self._request(ops, program, self._sampling(sampling, self.audio_defaults), audio=True,
-                             max_new_rows=program.max_rows, cut=cut)
+                             max_new_rows=program.max_rows, cut=cut, twins=twins)
 
     def speak_stream(self, *, voices=(), instructions: str | None = None, speaker: int | None = None,
                      pauses: bool = False, sampling=None, max_seconds: float | None = None,
-                     language: str | None = None) -> FedStream:
+                     language: str | None = None, lookahead: int = 1, reference_cfg: float | None = None,
+                     instruction_cfg: float | None = None, tag_cfg: float | None = None) -> FedStream:
         """Streamed speech for text fed with ``.feed()``; each chunk is prepared as the text of `speak`. With `pauses`
-        the fed ``[pause:x]`` tags are the only long pauses (pause mode)."""
+        the fed ``[pause:x]`` tags are the only long pauses (pause mode). `lookahead` (0-3, default 1): words each
+        chunk leaves unspoken and shows the model as a preview of what follows (``program.StreamedTTS``); the first
+        audio then waits for that many more words. Without a preview the model often does not stop where a chunk's
+        text stops: text fed four words at a time while the audio was made came out with 42-78% word errors at 0 and
+        about 6% at 1 (2026-12-22, NVFP4, cloned voice, the model's own transcripts). The guidance scales are those of `speak`; a tag scale above 1 always takes its
+        extra stream slot, as the text is not known yet."""
         from . import prompt
 
-        ops, program, cut = prompt.tts_stream(self.tokenizer, voices=self._voices(voices),
-                                              instructions=instructions, speaker=speaker, pauses=pauses,
-                                              normalize=self._request_text(language), x_tts=self.cfg.refcomp_x_tts)
+        scales = prompt.guidance_scales(reference_cfg, instruction_cfg, tag_cfg)
+        (ops, program, cut), twins = prompt.tts_stream_guided(
+            self.tokenizer, voices=self._voices(voices), instructions=instructions, speaker=speaker, pauses=pauses,
+            normalize=self._request_text(language), x_tts=self.cfg.refcomp_x_tts, lookahead=lookahead, scales=scales)
         stream = self._new_stream(FedStream, on_feed=self._feed)
         stream._program = program
         # audio rows plus the text rows and flushes of the chunks (one session can exceed this: it then ends "length")
         max_rows = math.ceil((max_seconds or STREAM_SECONDS) * FRAME_RATE * 1.25)
         self._request(ops, program, self._sampling(sampling, self.audio_defaults), audio=True, max_new_rows=max_rows, cut=cut,
-                      stream=stream)
+                      stream=stream, twins=twins)
         return stream
 
     def _feed(self, stream: FedStream, text: str, end: bool) -> None:
@@ -1140,6 +1330,62 @@ class Engine:
                                      x_user=self.cfg.x_user)
         return self._request(ops, program, self._sampling(sampling, self.text_defaults), audio=False, max_new_rows=mt)
 
+    def transcribe_stream(self, *, instructions: Sequence[str] = (), sampling=None,
+                          max_seconds: float | None = None) -> AudioFedStream:
+        """Transcript of audio fed in chunks with ``.feed(wave, sample_rate, final=False)``: the text of each chunk
+        streams out before the next one is needed (the trained ⟨asr⟩⟨stream⟩ layout, ``program.StreamedASR``).
+        Training cut the audio every 0.5-3 s or at word boundaries, always between 15 Hz frames: each feed is given to
+        the model up to its last whole frame and the rest waits for the next one. Feed the last chunk with
+        ``final=True``, or call ``.end()`` after it. Plain transcripts only: no speaker labels, pause marks or earlier-text context.
+        `max_seconds` (default 300) bounds the audio of the session, which ends "length" beyond it."""
+        from . import prompt
+
+        instr = prompt.asr_instructions(self.tokenizer, instructions)
+        ops, program, _ = prompt.asr_stream(self.tokenizer, instr, x_user=self.cfg.x_user)
+        stream = self._new_stream(AudioFedStream, on_feed=self._feed_audio)
+        stream._program = program
+        seconds = max_seconds or TRANSCRIBE_WINDOW_SECONDS
+        # the audio rows and the text of the chunks, with the few control rows of each
+        max_rows = math.ceil(seconds * (FRAME_RATE / self.cfg.x_user + program.TOKENS_PER_SECOND + 4)) + 256
+        self._request(ops, program, self._sampling(sampling, self.text_defaults), audio=False, max_new_rows=max_rows,
+                      stream=stream)
+        return stream
+
+    def _feed_audio(self, stream: AudioFedStream, wave, sample_rate: int, final: bool, end: bool) -> None:
+        """Give the model the audio fed so far in whole 15 Hz frames, as training cut it (a chunk that ends inside a
+        frame reads as audio that ends there: a 0.5 s chunk, 7.5 frames, lost half of a test transcript). The samples
+        past the last whole frame wait for the next feed; the final chunk takes everything."""
+        program, replica = stream._program, stream._replica
+        with stream._feed_lock:
+            if stream._closed_audio:
+                raise RuntimeError("feed() or end() after end() or after the final chunk")
+            if end:
+                wave, final, sample_rate = stream._tail, True, stream._rate or SAMPLE_RATE
+            else:
+                wave = torch.as_tensor(wave, dtype=torch.float32).cpu()
+                if wave.dim() == 2:
+                    wave = wave.mean(0)
+                if stream._rate not in (None, int(sample_rate)):
+                    raise InvalidAudio("the sample rate of streamed audio cannot change between chunks")
+                stream._rate = int(sample_rate)
+                if stream._tail is not None:
+                    wave = torch.cat([stream._tail, wave])
+            size = 0 if wave is None else int(wave.shape[-1])
+            if final:
+                take = size if size >= MIN_STREAM_CHUNK_SECONDS * sample_rate else 0
+                stream._closed_audio, stream._tail = True, None
+            else:
+                frames = int(size * FRAME_RATE // sample_rate)
+                take = int(frames * sample_rate // FRAME_RATE) if frames >= MIN_STREAM_CHUNK_FRAMES else 0
+                stream._tail = wave[take:]
+            codes = self.encode_context(wave[:take], sample_rate) if take else None
+            with replica.cond:
+                if codes is not None:
+                    program.feed(codes, final)
+                elif final:
+                    program.end()
+                replica.cond.notify_all()
+
     def translate(self, wave, sample_rate: int, *, language: str = "English", sampling=None,
                   max_tokens: int | None = None) -> Stream:
         from . import prompt
@@ -1152,9 +1398,14 @@ class Engine:
         return self._request(ops, program, self._sampling(sampling, self.text_defaults), audio=False, max_new_rows=mt)
 
     def chat(self, turns: Sequence[Turn], *, task: str = "chat", system: str | None = None, sampling=None,
-             max_tokens: int = 1024) -> Stream:
-        """Text reply to `turns`; `system` is a system prompt (task ``"chat"`` only)."""
+             max_tokens: int = 1024, top_logprobs: int | None = None) -> Stream:
+        """Text reply to `turns`; `system` is a system prompt (task ``"chat"`` only). With `top_logprobs` (0-100) the
+        stream carries a ``Logprob`` event before the text of each generated token: its log-probability and the
+        `top_logprobs` likeliest tokens, at temperature 1 over the ids an answer may hold."""
         from . import prompt
+
+        if top_logprobs is not None and not 0 <= int(top_logprobs) <= MAX_TOP_LOGPROBS:
+            raise ValueError(f"top_logprobs must be in [0, {MAX_TOP_LOGPROBS}]")
 
         enc = []
         for t in turns:
@@ -1167,7 +1418,8 @@ class Engine:
                     parts.append(self.encode_context(torch.as_tensor(wave, dtype=torch.float32), sr))
             enc.append(prompt.ChatTurn(t.role, tuple(parts)))
         ops, program, _ = prompt.chat(self.tokenizer, enc, task=task, max_tokens=max_tokens, system=system,
-                                      x_user=self.cfg.x_user)
+                                      x_user=self.cfg.x_user,
+                                      logprobs=None if top_logprobs is None else int(top_logprobs))
         return self._request(ops, program, self._sampling(sampling, self.text_defaults), audio=False, max_new_rows=max_tokens)
 
     def generate_audio(self, prompt_text: str, *, sampling=None, max_seconds: float = 30.0) -> Stream:

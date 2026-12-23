@@ -1,4 +1,4 @@
-"""Request tags respelled as the training loader spelled them (zonos3.tags vs lingua transcript_tags)."""
+"""Request text cleaned of markup, bracket tags left as written (zonos3.tags)."""
 
 from __future__ import annotations
 
@@ -6,16 +6,18 @@ import pytest
 
 from zonos3.tags import normalize
 
-# (input, output of the training code's normalize_transcript_tags, 2026-12-17)
+# (input, text given to the model)
 TRAINING = [
-    ("Haha [laughs] okay.", "Haha [Laughter] okay."),
+    ("Haha [laughs] okay.", "Haha [laughs] okay."),
     ("Well <laugh> sure.", "Well [Laughter] sure."),
-    ("[sighs] Fine.", "[Sigh] Fine."),
-    ("[LAUGHING] no way", "[Laughter] no way"),
-    ("*[gasps]* what", "[Gasp] what"),
-    ("[door slams] Who is there?", "[Door Slams] Who is there?"),
+    ("[sighs] Fine.", "[sighs] Fine."),
+    ("[LAUGHING] no way", "[LAUGHING] no way"),
+    ("*[gasps]* what", "[gasps] what"),
+    ("[door slams] Who is there?", "[door slams] Who is there?"),
     ("[Illustration: a map] here", "[Illustration: a map] here"),
-    ("[excited] Great!", "[Excited] Great!"),
+    ("[excited] Great!", "[excited] Great!"),
+    ("[breath] So [calm neutral tone] yes [Whispering] ok", "[breath] So [calm neutral tone] yes [Whispering] ok"),
+    ("[dog barking in the background] Hi", "[dog barking in the background] Hi"),
     ("I said **really** loud", "I said really loud"),
     ("<b>Bold</b> move", "Bold move"),
     ("Oh (laughs) no.", "Oh (laughs) no."),
@@ -29,9 +31,9 @@ TRAINING = [
     ("[speaker:2] Hi [pause:2] there.", "[speaker:2] Hi [pause:2] there."),
     ("[speaker 2]Hi", "[speaker 2]Hi"),
     ("[backchannel:speaker:1]", "[backchannel:speaker:1]"),
-    ("[pause] and [pause:0.5]", "[Pause] and [pause:0.5]"),
+    ("[pause] and [pause:0.5]", "[pause] and [pause:0.5]"),
     ("<spk:1> hi", "hi"),
-    ("risas [risas]", "risas [Laughter]"),
+    ("risas [risas]", "risas [risas]"),
     ("<hestitaion> ok", "[Hesitation] ok"),
     ("[1] footnote", "[1] footnote"),
     ("a  \t b", "a b"),
@@ -41,6 +43,13 @@ TRAINING = [
 @pytest.mark.parametrize("text,trained", TRAINING)
 def test_matches_training(text, trained):
     assert normalize(text) == trained
+
+
+def test_bracket_tags_pass_through():
+    """Every tag of the training tag census reaches the model as typed, as on the sglang-omni server."""
+    for tag in ("[Laughter]", "[laugh]", "[breath]", "[moan]", "[Whispering]", "[calm neutral tone]", "[softly]",
+                "[heavy breathing]", "[Throat Clearing]", "[nvidia pronounced en vi dee uh]"):
+        assert normalize(f"One {tag} two.") == f"One {tag} two."
 
 
 def test_numbered_speaker_labels_are_kept():

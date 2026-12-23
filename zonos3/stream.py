@@ -2,7 +2,7 @@
 
 A ``Stream`` is filled by engine threads and consumed either synchronously (``for ev in stream``) or
 asynchronously (``async for ev in stream``). Events: ``Audio(pcm)`` (float32 mono @ 44.1 kHz), ``Text(delta)``,
-``Done(finish_reason, usage)`` (always last). Errors raised inside the engine are re-raised in the consumer.
+``Logprob(token, logprob, top)`` (when asked for), ``Done(finish_reason, usage)`` (always last). Errors raised inside the engine are re-raised in the consumer.
 """
 
 from __future__ import annotations
@@ -46,6 +46,17 @@ class Audio:
 @dataclass
 class Text:
     delta: str
+
+
+@dataclass
+class Logprob:
+    """A generated text token (its bytes; a token can end inside a UTF-8 character), its log-probability and the
+    likeliest alternatives ``[(token bytes, log-probability)]``, most likely first. It precedes the ``Text`` event that
+    holds the token's text."""
+
+    token: bytes
+    logprob: float
+    top: list = field(default_factory=list)
 
 
 @dataclass

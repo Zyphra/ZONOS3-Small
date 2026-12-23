@@ -7,7 +7,15 @@ Engine contract:
   (nothing to run; the stream keeps its slot and its pending rows until `feed`/`end` arrive) or DONE.
 - After a sampled row the engine calls `on_audio(codes[10])` or `on_text(id)`; both return a list of events and may
   append rows to `pending`.
+- A `pending` entry is a row, or `(row, ContextChunk, i)`: row `i` of a context clip fed during generation, whose
+  embedding the engine takes from the chunk's reference-encoder rows (`StreamedASR`).
+- A text program with `logprobs` set (an int N >= 0) has the engine report, before each sampled token's events, that
+  token's log-probability and the N likeliest tokens (`Engine.chat(top_logprobs=...)`).
 Events: `Frames(codes int16[F,10])` (un-delayed frames for the codec), `TextDelta(text)`, `Finished(reason)`.
+
+Guidance twins (`Engine.speak(reference_cfg=...)`): a twin is the program of the same request without one condition.
+It samples nothing: the engine hands it every row the guided request draws (`on_audio`), so its span and its scripted
+rows advance in step. A `StreamedTTS` twin is a follower: its leader gives it each chunk it takes.
 """
 
 from __future__ import annotations
@@ -21,7 +29,7 @@ from dataclasses import dataclass
 
 import torch
 
-from .config import BOS, BPE_OFFSET, END, EOS, EOT, MORE, TOKENS, USER, ASSISTANT, AUDIO
+from .config import AHEAD, BOS, BPE_OFFSET, END, EOS, EOT, MORE, TOKENS, USER, ASSISTANT, AUDIO
 
 N_CODEBOOKS = 10
 CODEBOOK_SIZE = 4096
@@ -78,11 +86,13 @@ def _build_masks() -> dict[str, torch.Tensor]:
             transcript[i] = True
     raw = bpe.clone()
     raw[EOS] = True
-    return {"PLAIN": plain, "TRANSCRIPT": transcript, "RAW": raw}
+    stream = plain.clone()                               # a streamed transcript: ⟨more⟩ ends a chunk's text
+    stream[MORE] = True
+    return {"PLAIN": plain, "TRANSCRIPT": transcript, "RAW": raw, "STREAM": stream}
 
 
 _MASKS: dict[str, torch.Tensor] | None = None
-MASK_NAMES = ("PLAIN", "TRANSCRIPT", "RAW")
+MASK_NAMES = ("PLAIN", "TRANSCRIPT", "RAW", "STREAM")
 
 
 def text_mask(name: str) -> torch.Tensor:
@@ -95,8 +105,10 @@ def text_mask(name: str) -> torch.Tensor:
 
 # ------------------------------------------------------------------------------------------------ programs
 class Program:
+    logprobs: int | None = None          # text programs: report each sampled token's log-probability and N alternatives
+
     def __init__(self):
-        self.pending: deque[torch.Tensor] = deque()
+        self.pending: deque = deque()
         self.sampled_rows = 0
 
     @property
@@ -211,12 +223,14 @@ class AudioOnce(Program):
 class TextOnce(Program):
     """Text tokens after the prompt until `stop_id` or `max_tokens`."""
 
-    def __init__(self, tokenizer, mask: str = "PLAIN", stop_id: int = END, max_tokens: int = 1024):
+    def __init__(self, tokenizer, mask: str = "PLAIN", stop_id: int = END, max_tokens: int = 1024,
+                 logprobs: int | None = None):
         super().__init__()
         from .tokenizer import StreamDecoder
         if mask not in MASK_NAMES:
             raise ValueError(f"unknown text mask {mask!r}")
         self.mask, self.stop_id, self.max_tokens = mask, int(stop_id), int(max_tokens)
+        self.logprobs = logprobs
         self.decoder = StreamDecoder(tokenizer)
         self.done = False
 
@@ -263,16 +277,32 @@ class StreamedTTS(Program):
     chunk needs >= 3 complete words unless ended. First chunk: `⟨user⟩ [⟨speaker:k⟩] ids(chunk) [⟨eot⟩] ⟨assistant⟩
     ⟨audio⟩`; later chunks after the previous span's last row: `⟨more⟩ ids(" "+chunk) [⟨eot⟩] ⟨audio⟩`; ⟨eot⟩ when the
     text has ended and nothing is left. `normalize`, when given, maps each chunk's text to its spoken form (a number
-    or date split across two chunks is normalized in two pieces). `feed` / `end` may be called from any thread."""
+    or date split across two chunks is normalized in two pieces). `feed` / `end` may be called from any thread.
+
+    `lookahead` (0-3 words; training previewed 1-3 on half of the chunks that had a successor): a chunk leaves the
+    last `lookahead` buffered words unspoken and shows them after it as `⟨ahead⟩ ids(" "+words)`, so the model voices
+    the chunk knowing how the sentence goes on; they open the next chunk. The first audio then waits for
+    `MIN_FIRST_WORDS + lookahead` words. The chunk that ends the text has no preview.
+
+    `followers` are guidance twins, `(program, transform)`: each is given `transform(text)` of every chunk (and of
+    its preview) this program takes, and takes none itself."""
 
     MIN_FIRST_WORDS = 3
+    MAX_LOOKAHEAD = 3
 
-    def __init__(self, tokenizer, speaker: int | None = None, max_frames=chunk_max_frames, normalize=None):
+    def __init__(self, tokenizer, speaker: int | None = None, max_frames=chunk_max_frames, normalize=None,
+                 lookahead: int = 0, follower: bool = False):
         super().__init__()
+        if not 0 <= int(lookahead) <= self.MAX_LOOKAHEAD:
+            raise ValueError(f"lookahead must be in [0, {self.MAX_LOOKAHEAD}] words, got {lookahead}")
         self.tok = tokenizer
         self.speaker = speaker
         self.max_frames = max_frames
         self.normalize = normalize
+        self.lookahead = int(lookahead)
+        self.follower = follower
+        self.followers: list = []
+        self._previewed = 0                # words the last chunk showed as its preview
         self._lock = threading.Lock()
         self._buf = ""
         self._ended = False
@@ -291,20 +321,26 @@ class StreamedTTS(Program):
         with self._lock:
             self._ended = True
 
-    def _take_chunk(self) -> tuple[str, bool] | None:
-        """(chunk text, eot) under the lock, or None when no chunk is ready."""
+    def _take_chunk(self) -> tuple[str, bool, str] | None:
+        """(chunk text, eot, preview text) under the lock, or None when no chunk is ready."""
         buf, ended = self._buf, self._ended
         if ended:
             words = buf.split()
             rest = ""
+            held = 0
         else:
             cut = max((i for i, ch in enumerate(buf) if ch.isspace()), default=-1)
             words = buf[:cut + 1].split()
             rest = buf[cut + 1:]
-        if not words or (self._chunks == 0 and not ended and len(words) < self.MIN_FIRST_WORDS):
+            held = self.lookahead
+        spoken = len(words) - held
+        # a chunk voices at least the words the chunk before it previewed (training previewed the next chunk's start)
+        if spoken < max(1, self._previewed) or (self._chunks == 0 and not ended and spoken < self.MIN_FIRST_WORDS):
             return None
-        self._buf = rest
-        return " ".join(words), ended and not rest
+        ahead = words[spoken:]
+        self._previewed = len(ahead)
+        self._buf = " ".join(ahead) + " " + rest if ahead else rest
+        return " ".join(words[:spoken]), ended and not rest, " ".join(ahead)
 
     @property
     def mode(self) -> Mode:
@@ -312,6 +348,8 @@ class StreamedTTS(Program):
             return Mode.DONE
         if self.span is not None:
             return Mode.AUDIO
+        if self.follower:
+            return Mode.WAIT
         with self._lock:
             got = self._take_chunk()
             if got is None:
@@ -320,9 +358,18 @@ class StreamedTTS(Program):
                     self.pending.clear()
                     return Mode.DONE
                 return Mode.WAIT
-        text, eot = got
+        text, eot, ahead = got
         if self.normalize is not None:
             text = self.normalize(text)
+            ahead = self.normalize(ahead) if ahead else ahead
+        frames = self.max_frames(text)
+        self._start_chunk(text, eot, ahead, frames)
+        for program, transform in self.followers:
+            program._start_chunk(transform(text), eot, transform(ahead) if ahead else ahead, frames)
+        return Mode.AUDIO
+
+    def _start_chunk(self, text: str, eot: bool, ahead: str, frames: int) -> None:
+        """Queue the rows of the next chunk and open its span."""
         rows = []
         if self._chunks == 0:
             rows.append(USER)
@@ -332,6 +379,9 @@ class StreamedTTS(Program):
         else:
             rows.append(MORE)
             rows += self.tok.chat_text_ids(" " + text)
+        if ahead and not eot:
+            rows.append(AHEAD)
+            rows += self.tok.chat_text_ids(" " + ahead)
         if eot:
             rows.append(EOT)
         if self._chunks == 0:
@@ -340,8 +390,7 @@ class StreamedTTS(Program):
         self.pending.extend(text_row(t) for t in rows)
         self._chunks += 1
         self._last_eot = eot
-        self.span = AudioSpan(self.max_frames(text))
-        return Mode.AUDIO
+        self.span = AudioSpan(frames)
 
     def audio_controls(self):
         return self.span.controls()
@@ -422,5 +471,122 @@ class TurnsTTS(Program):
         return events
 
 
+class ContextChunk:
+    """A context clip fed during generation: codes int16 [F, 10] or wave-encoder latents float32 [F, D], read `x`
+    frames to a row. `rows` are its reference-encoder rows (bf16 [ceil(F/x), dim]), which the engine fills in when it
+    first feeds one of them."""
+
+    def __init__(self, codes: torch.Tensor, x: int):
+        if codes.ndim != 2 or not len(codes):
+            raise ValueError(f"expected a non-empty clip [F, width], got {tuple(codes.shape)}")
+        self.codes, self.x = codes, int(x)
+        self.row_count = -(-len(codes) // self.x)
+        self.rows: torch.Tensor | None = None
+
+
+class StreamedASR(Program):
+    """Transcription of audio fed in chunks (trained ⟨asr⟩⟨stream⟩ layout, `chat_format._interleaved`).
+
+    The prompt ends with `⟨user⟩`. Chunk 1: `⟨audio⟩ ctx [⟨eot⟩] ⟨assistant⟩`, then its text is sampled; chunk i > 1,
+    after the previous chunk's text: `⟨more⟩ ⟨audio⟩ ctx [⟨eot⟩]`, and its last row predicts the first word. A chunk's
+    text ends when the model writes ⟨more⟩ or ⟨end⟩ (or at the chunk's token budget); the program then waits for the
+    next chunk. ⟨eot⟩ marks the chunk fed as `final`: the model writes everything that is left and the stream ends.
+    `end()` after a chunk that was not final feeds `⟨more⟩ ⟨eot⟩` (the trained ending of audio that stops after its
+    last chunk) and the stream ends at the model's ⟨end⟩. `feed` / `end` may be called from any thread."""
+
+    TOKENS_PER_SECOND = 12             # text budget of a chunk: 64 + 12 tokens per second of its audio
+    TAIL_TOKENS = 64                   # text budget after `⟨more⟩ ⟨eot⟩`
+
+    def __init__(self, tokenizer, x: int, frame_rate: float = 15.0):
+        super().__init__()
+        from .tokenizer import StreamDecoder
+        self.x = int(x)
+        self.frame_rate = float(frame_rate)
+        self.decoder = StreamDecoder(tokenizer)
+        self._lock = threading.Lock()
+        self._inbox: deque[tuple[torch.Tensor, bool]] = deque()
+        self._ended = False
+        self._final_fed = False        # a chunk was fed as final (no chunk may follow)
+        self._closing = False          # the last rows written carry ⟨eot⟩: the next stop ends the stream
+        self._waiting = True           # no text is being sampled: the next chunk (or the end) is awaited
+        self._chunks = 0
+        self._left = 0                 # tokens the current chunk's text may still take
+        self._done = False
+
+    def feed(self, codes: torch.Tensor, final: bool = False) -> None:
+        with self._lock:
+            if self._ended or self._final_fed:
+                raise RuntimeError("feed() after end() or after the final chunk")
+            self._inbox.append((codes, bool(final)))
+            self._final_fed = bool(final)
+
+    def end(self) -> None:
+        with self._lock:
+            self._ended = True
+
+    @property
+    def mode(self) -> Mode:
+        if self._done:
+            return Mode.DONE
+        if not self._waiting:
+            return Mode.TEXT
+        with self._lock:
+            got = self._inbox.popleft() if self._inbox else None
+            ended = self._ended
+        if got is not None:
+            codes, final = got
+            chunk = ContextChunk(codes, self.x)
+            rows: list = [text_row(MORE)] if self._chunks else []
+            rows.append(text_row(AUDIO))
+            rows += [(text_row(TEXT_PAD), chunk, i) for i in range(chunk.row_count)]
+            if final:
+                rows.append(text_row(EOT))
+            if not self._chunks:
+                rows.append(text_row(ASSISTANT))
+            self.pending.extend(rows)
+            self._chunks += 1
+            self._closing = final
+            self._left = 64 + math.ceil(self.TOKENS_PER_SECOND * len(codes) / self.frame_rate)
+        elif not ended:
+            return Mode.WAIT
+        elif not self._chunks:
+            self._done = True
+            self.pending.clear()
+            return Mode.DONE
+        else:
+            self.pending.extend([text_row(MORE), text_row(EOT)])
+            self._closing = True
+            self._left = self.TAIL_TOKENS
+        self._waiting = False
+        return Mode.TEXT
+
+    def text_controls(self) -> tuple[str, int]:
+        return "STREAM", -1
+
+    def on_text(self, token: int) -> list:
+        token = int(token)
+        self.sampled_rows += 1
+        self._left -= 1
+        stop = token in (END, MORE)
+        delta = "" if stop else self.decoder.push(token)
+        if not stop and self._left > 0:
+            self.pending.append(text_row(token))
+            return [TextDelta(delta)] if delta else []
+        if not stop:
+            self.pending.append(text_row(token))   # the chunk's budget ran out: its text stops here
+        if not self._closing:
+            self._waiting = True
+            return [TextDelta(delta)] if delta else []
+        delta += self.decoder.flush()
+        self._done = True
+        self.pending.clear()
+        return ([TextDelta(delta)] if delta else []) + [Finished("stop" if stop else "length")]
+
+    @property
+    def finish_reason(self) -> str:
+        return "stop"
+
+
 __all__ = ["Mode", "Frames", "TextDelta", "Finished", "Program", "AudioSpan", "AudioOnce", "TextOnce", "StreamedTTS",
-           "TurnsTTS", "text_mask", "text_row", "audio_row", "chunk_max_frames", "MASK_NAMES", "BOS", "EOS"]
+           "TurnsTTS", "StreamedASR", "ContextChunk", "text_mask", "text_row", "audio_row", "chunk_max_frames",
+           "MASK_NAMES", "BOS", "EOS"]

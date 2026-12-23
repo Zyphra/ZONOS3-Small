@@ -86,7 +86,23 @@ class _LanguageField(_Model):
         return v
 
 
-class SpeechRequest(SamplingFields, _VoiceFields, _LanguageField):
+GuidanceScale = Annotated[float, Field(ge=1.0, le=5.0)]
+
+
+class _GuidanceFields(_Model):
+    """Classifier-free guidance scales of a speech request (1: off): toward its voices, its instructions and the
+    expressive bracket tags of its text. Each one above 1 runs the request a second time without that condition."""
+
+    reference_cfg: GuidanceScale | None = None
+    instruction_cfg: GuidanceScale | None = None
+    tag_cfg: GuidanceScale | None = None
+
+    def guidance(self) -> dict[str, float]:
+        """The scales the client set above 1."""
+        return {k: v for k in ("reference_cfg", "instruction_cfg", "tag_cfg") if (v := getattr(self, k)) and v > 1.0}
+
+
+class SpeechRequest(SamplingFields, _VoiceFields, _LanguageField, _GuidanceFields):
     model: str | None = None
     input: str = Field(min_length=1, max_length=MAX_SPEECH_INPUT_CHARS)
     response_format: AudioFormat = "mp3"
@@ -182,6 +198,14 @@ class ChatCompletionRequest(SamplingFields):
     stream_options: StreamOptions | None = None
     task: Literal["chat", "caption"] = "chat"
     modalities: list[str] | None = None
+    logprobs: bool = False
+    top_logprobs: int | None = Field(None, ge=0, le=100)
+
+    @model_validator(mode="after")
+    def _logprobs(self):
+        if self.top_logprobs is not None and not self.logprobs:
+            raise ValueError("top_logprobs needs logprobs: true")
+        return self
 
 
 class CompletionRequest(SamplingFields):
@@ -201,7 +225,7 @@ class CompletionRequest(SamplingFields):
         return v
 
 
-class SessionConfig(SamplingFields, _VoiceFields, _LanguageField):
+class SessionConfig(SamplingFields, _VoiceFields, _LanguageField, _GuidanceFields):
     """``session.config`` of ``WS /v1/audio/speech/stream`` (fields may also sit under a ``session`` key)."""
 
     type: Literal["session.config"] = "session.config"
@@ -209,3 +233,14 @@ class SessionConfig(SamplingFields, _VoiceFields, _LanguageField):
     sample_rate: SampleRate | None = None
     max_seconds: float | None = Field(None, gt=0.0, le=600.0)
     pauses: bool = False
+    lookahead: int = Field(1, ge=0, le=3)   # words previewed after each chunk of text (⟨ahead⟩)
+
+
+class TranscriptionSessionConfig(SamplingFields):
+    """``session.config`` of ``WS /v1/audio/transcriptions/stream`` (fields may also sit under a ``session`` key)."""
+
+    type: Literal["session.config"] = "session.config"
+    sample_rate: SampleRate = 16000          # of the PCM the client sends (signed 16-bit little-endian, mono)
+    chunk_seconds: float = Field(2.0, ge=0.5, le=10.0)   # audio given to the model at a time (trained: 0.5-3 s)
+    instructions: str | None = Field(None, max_length=MAX_SPEECH_INPUT_CHARS)
+    max_seconds: float | None = Field(None, gt=0.0, le=300.0)

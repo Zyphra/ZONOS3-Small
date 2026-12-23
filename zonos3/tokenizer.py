@@ -295,4 +295,14 @@ class StreamDecoder:
         return out
 
 
-__all__ = ["SuperBPE", "StreamDecoder", "bytes_to_unicode", "get_pairs", "special_surface", "PAUSE_EDGES"]
+def token_bytes(tokenizer: SuperBPE, model_id: int) -> bytes:
+    """The text of one model id as bytes: a BPE id's bytes (which may end inside a UTF-8 character), a chat special's
+    typed surface, or nothing."""
+    model_id = int(model_id)
+    if BPE_OFFSET <= model_id < BPE_OFFSET + tokenizer.vocab_size:
+        return tokenizer.tokens[model_id - BPE_OFFSET]
+    return (special_surface(model_id) or "").encode()
+
+
+__all__ = ["SuperBPE", "StreamDecoder", "bytes_to_unicode", "get_pairs", "special_surface", "token_bytes",
+           "PAUSE_EDGES"]

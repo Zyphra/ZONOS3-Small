@@ -4,7 +4,8 @@ Wire protocol (that of vLLM-Omni ``serving_speech_stream.py`` and sglang-omni ``
 
 Client → server (JSON text frames):
   ``{"type": "session.config", voice?, references?, ref_audio?, ref_text?, instructions?, response_format?
-  (pcm default | wav | mp3 | opus | aac | flac), sample_rate?, max_seconds?, sampling fields}`` — first message
+  (pcm default | wav | mp3 | opus | aac | flac), sample_rate?, max_seconds?, lookahead? (0-3 words previewed after
+  each chunk of text, default 1), reference_cfg?, instruction_cfg?, tag_cfg? (guidance scales, 1-5), sampling fields}`` — first message
   (within ``ws_config_timeout``, ≤ ``ws_max_config_bytes``; fields may also sit under a ``session`` key); may be sent
   again between utterances.
   ``{"type": "input.text", "text": ...}`` (≤ ``ws_max_text_bytes``) — appends text to the current utterance.
@@ -185,7 +186,8 @@ class SpeechSession:
             elif cfg.max_new_tokens:
                 kwargs["max_seconds"] = cfg.max_new_tokens / FRAME_RATE
             self.fed = await submit(self.engine.speak_stream, voices=self.voices, instructions=cfg.instructions,
-                                    pauses=cfg.pauses, sampling=cfg.sampling(), language=cfg.language, **kwargs)
+                                    pauses=cfg.pauses, sampling=cfg.sampling(), language=cfg.language,
+                                    lookahead=cfg.lookahead, **cfg.guidance(), **kwargs)
             self.pump = asyncio.create_task(self.run_pump(self.fed, self.utterance, time.monotonic()))
         if not self.pump.done():
             self.fed.feed(text)

@@ -17,7 +17,8 @@ from zonos3 import safetensors as st
 from zonos3.server import ChatTurn, EngineAPI
 from zonos3.server.app import Settings, create_app
 from zonos3.server.metrics import Metrics
-from zonos3.stream import Audio, Done, EngineFailure, InvalidAudio, Overloaded, PromptTooLong, Stream, Text
+from zonos3.stream import (Audio, Done, EngineFailure, InvalidAudio, Logprob, Overloaded, PromptTooLong, Stream,
+                           Text)
 
 SR = 44100
 CHUNK = 4410  # 0.1 s per fake audio event
@@ -49,6 +50,23 @@ class FedStream(Stream):
 
     def end(self) -> None:
         self._put(Done("stop", {"input_tokens": 7, "output_tokens": len(self.fed)}))
+
+
+class AudioFedStream(Stream):
+    """``transcribe_stream``: one word per fed chunk; the final chunk or ``end`` finishes."""
+
+    def __init__(self, engine):
+        super().__init__(f"asr{len(engine.streams)}", on_cancel=engine._on_cancel)
+        self.fed: list[tuple[int, int, bool]] = []
+
+    def feed(self, wave, sample_rate: int, final: bool = False) -> None:
+        self.fed.append((wave.numel(), sample_rate, final))
+        self._put(Text(f" w{len(self.fed)}"))
+        if final:
+            self.end()
+
+    def end(self) -> None:
+        self._put(Done("stop", {"input_tokens": 4, "output_tokens": len(self.fed), "total_tokens": 4 + len(self.fed)}))
 
 
 class FakeEngine:
@@ -92,6 +110,8 @@ class FakeEngine:
             s._put(Done("stop", {"input_tokens": 11, "output_tokens": 40}))
         else:
             for d in self.text:
+                if kwargs.get("top_logprobs") is not None:
+                    s._put(Logprob(d.encode(), -0.5, [(d.encode(), -0.5), (b"x", -2.0)][:kwargs["top_logprobs"]]))
                 s._put(Text(d))
             s._put(Done("stop", {"input_tokens": 5, "output_tokens": len(self.text)}))
         return s
@@ -109,6 +129,12 @@ class FakeEngine:
 
     def transcribe(self, wave, sample_rate, **kw):
         return self._new("transcribe", (wave, sample_rate), kw, "text")
+
+    def transcribe_stream(self, **kw):
+        self.calls.append(("transcribe_stream", (), kw))
+        s = AudioFedStream(self)
+        self.streams.append(s)
+        return s
 
     def translate(self, wave, sample_rate, **kw):
         return self._new("translate", (wave, sample_rate), kw, "text")
@@ -961,3 +987,112 @@ def test_json_log_lines():
     finally:
         request_id.reset(token)
     assert line["msg"] == "request" and line["request_id"] == "req_1" and line["status"] == 200
+
+
+# ------------------------------------------------------------------------------------------------ guidance, logprobs
+def test_speech_guidance_fields(client, engine):
+    r = client.post("/v1/audio/speech", json={"input": "Hi [laughs]", "reference_cfg": 2.0, "instruction_cfg": 1.0,
+                                              "tag_cfg": 3.5, "response_format": "pcm"})
+    assert r.status_code == 200, r.text
+    kw = engine.last("speak")[2]
+    assert kw["reference_cfg"] == 2.0 and kw["tag_cfg"] == 3.5 and "instruction_cfg" not in kw   # 1 is off
+    client.post("/v1/audio/speech", json={"input": "Hi", "response_format": "pcm"})
+    assert not {"reference_cfg", "instruction_cfg", "tag_cfg"} & set(engine.last("speak")[2])
+    for bad in (0.5, 5.5):
+        assert_error(client.post("/v1/audio/speech", json={"input": "Hi", "tag_cfg": bad}), 400, param="tag_cfg")
+
+
+def test_ws_lookahead_and_guidance(client, engine):
+    with client.websocket_connect("/v1/audio/speech/stream") as ws:
+        ws.send_json({"type": "session.config", "lookahead": 2, "reference_cfg": 3.0})
+        assert ws.receive_json()["type"] == "session.configured"
+        ws.send_json({"type": "input.text", "text": "Hello there my friend "})
+        ws.send_json({"type": "input.done"})
+        _utterance(ws)
+        kw = engine.last("speak_stream")[2]
+        assert kw["lookahead"] == 2 and kw["reference_cfg"] == 3.0 and "tag_cfg" not in kw
+        ws.send_json({"type": "session.config", "lookahead": 4})
+        assert ws.receive_json()["error"]["param"] == "lookahead"
+
+
+def test_chat_logprobs(client, engine):
+    msgs = [{"role": "user", "content": "Say hello."}]
+    r = client.post("/v1/chat/completions", json={"messages": msgs, "logprobs": True, "top_logprobs": 2})
+    assert r.status_code == 200, r.text
+    assert engine.last("chat")[2]["top_logprobs"] == 2
+    content = r.json()["choices"][0]["logprobs"]["content"]
+    assert [c["token"] for c in content] == engine.text
+    assert content[0] == {"token": "Hello", "logprob": -0.5, "bytes": list(b"Hello"),
+                          "top_logprobs": [{"token": "Hello", "logprob": -0.5, "bytes": list(b"Hello")},
+                                           {"token": "x", "logprob": -2.0, "bytes": [120]}]}
+    r = client.post("/v1/chat/completions", json={"messages": msgs, "logprobs": True})
+    assert engine.last("chat")[2]["top_logprobs"] == 0
+    assert [c["top_logprobs"] for c in r.json()["choices"][0]["logprobs"]["content"]] == [[], [], []]
+    r = client.post("/v1/chat/completions", json={"messages": msgs})
+    assert "top_logprobs" not in engine.last("chat")[2] and r.json()["choices"][0]["logprobs"] is None
+    assert_error(client.post("/v1/chat/completions", json={"messages": msgs, "top_logprobs": 2}), 400)
+    assert_error(client.post("/v1/chat/completions", json={"messages": msgs, "logprobs": True, "top_logprobs": 101}),
+                 400, param="top_logprobs")
+
+
+def test_chat_logprobs_streamed(client, engine):
+    msgs = [{"role": "user", "content": "Say hello."}]
+    r = client.post("/v1/chat/completions", json={"messages": msgs, "logprobs": True, "top_logprobs": 1,
+                                                  "stream": True})
+    chunks = [json.loads(line[6:]) for line in r.text.splitlines() if line.startswith("data: {")]
+    tokens = [c["token"] for ch in chunks for c in ((ch["choices"][0].get("logprobs") or {}).get("content") or [])]
+    assert tokens == engine.text
+    assert "".join(ch["choices"][0]["delta"].get("content", "") for ch in chunks) == "".join(engine.text)
+
+
+# ------------------------------------------------------------------------------------------------ streamed transcription
+def _transcript(ws):
+    msgs = []
+    while True:
+        msgs.append(ws.receive_json())
+        if msgs[-1]["type"] in ("session.done", "error"):
+            return msgs
+
+
+def test_ws_transcription(client, engine):
+    with client.websocket_connect("/v1/audio/transcriptions/stream") as ws:
+        ws.send_json({"type": "session.config", "sample_rate": 16000, "chunk_seconds": 1.0, "instructions": "Names."})
+        cfg = ws.receive_json()
+        assert cfg["type"] == "session.configured" and cfg["sample_rate"] == 16000 and cfg["chunk_seconds"] == 1.0
+        pcm = struct.pack("<8000h", *([1000] * 8000))            # 0.5 s
+        for _ in range(5):                                       # 2.5 s in half-second frames
+            ws.send_bytes(pcm)
+        ws.send_json({"type": "input.done"})
+        msgs = _transcript(ws)
+        fed = engine.streams[-1]
+        # chunks of 1 s; the audio left at input.done is the final chunk
+        assert fed.fed == [(16000, 16000, False), (16000, 16000, False), (8000, 16000, True)]
+        assert [m["type"] for m in msgs] == ["transcript.text.delta"] * 3 + ["transcript.text.done", "session.done"]
+        assert msgs[3]["text"] == " w1 w2 w3" and msgs[3]["finish_reason"] == "stop"
+        assert msgs[3]["usage"]["output_tokens"] == 3
+        assert engine.last("transcribe_stream")[2]["instructions"] == ("Names.",)
+        # a second recording on the same connection; exactly one chunk long
+        ws.send_bytes(pcm + pcm)
+        ws.send_json({"type": "input.done"})
+        msgs = _transcript(ws)
+        assert engine.streams[-1].fed == [(16000, 16000, True)] and msgs[-2]["text"] == " w1"
+        # no audio at all
+        ws.send_json({"type": "input.done"})
+        msgs = _transcript(ws)
+        assert [m["type"] for m in msgs] == ["transcript.text.done", "session.done"] and msgs[0]["text"] == ""
+
+
+def test_ws_transcription_config_errors(client):
+    with client.websocket_connect("/v1/audio/transcriptions/stream") as ws:
+        ws.send_json({"type": "session.config", "chunk_seconds": 0.1})
+        assert ws.receive_json()["error"]["param"] == "chunk_seconds"
+    with client.websocket_connect("/v1/audio/transcriptions/stream") as ws:
+        ws.send_bytes(b"\0\0")
+        assert ws.receive_json()["type"] == "error"
+
+
+def test_ws_transcription_auth(make_client):
+    c = make_client(api_keys={"k1": "alice"})
+    with pytest.raises(WebSocketDisconnect):
+        with c.websocket_connect("/v1/audio/transcriptions/stream") as ws:
+            ws.receive_json()

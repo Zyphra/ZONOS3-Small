@@ -22,11 +22,12 @@ from typing import Sequence
 
 import torch
 
-from .kernels.sample import AUDIO, MAX_CANDIDATES, PENALTY_CODEBOOKS, TEXT, WINDOW, recent_push, sample
+from .kernels.sample import AUDIO, MAX_CANDIDATES, PENALTY_CODEBOOKS, SOFTCAP, TEXT, WINDOW, recent_push, sample
 
 __all__ = [
     "Sampling", "AUDIO_DEFAULT", "TEXT_DEFAULT", "Uniforms", "DRAWS", "SamplerInputs", "pack_mask_bits",
-    "recent_push", "sample", "WINDOW", "PENALTY_CODEBOOKS", "MAX_CANDIDATES",
+    "recent_push", "sample", "softcap", "guided_logits", "sample_audio_row", "text_logprobs", "WINDOW",
+    "PENALTY_CODEBOOKS", "MAX_CANDIDATES",
 ]
 
 DRAWS = AUDIO.columns + TEXT.columns  # uniforms per stream per step
@@ -90,6 +91,74 @@ def pack_mask_bits(masks: Sequence[torch.Tensor]) -> torch.Tensor:
     w = (padded.view(rows, words, 32) << torch.arange(32, device=m.device)).sum(-1)
     w = torch.where(w >= 1 << 31, w - (1 << 32), w)
     return w.to(torch.int32).view(torch.uint32)
+
+
+def softcap(logits: torch.Tensor) -> torch.Tensor:
+    """The head's soft cap in fp32: ``15·tanh(logit/15)`` (step 1 of the ``sample`` kernel)."""
+    return SOFTCAP * torch.tanh(logits.float() / SOFTCAP)
+
+
+def guided_logits(logits: torch.Tensor, scales: Sequence[float]) -> torch.Tensor:
+    """Classifier-free guidance over head logits ``[1 + T, C, V]``: row 0 is the request, rows 1.. its twins (the
+    request without one condition each) with guidance ``scales`` (T floats). Returns the soft-capped mix
+    ``full + sum_t (scale_t - 1) * (full - twin_t)``, fp32 ``[C, V]``."""
+    capped = softcap(logits)
+    full = capped[0]
+    weights = torch.tensor([float(s) - 1.0 for s in scales], dtype=torch.float32, device=logits.device)
+    return full + (weights[:, None, None] * (full[None] - capped[1:])).sum(0)
+
+
+def sample_audio_row(x: torch.Tensor, sampling: Sampling, u: Sequence[float], force: Sequence[int],
+                     allow_eoa: Sequence[bool], recent: torch.Tensor) -> torch.Tensor:
+    """One audio row ``i64 [10]`` from soft-capped (or guided) logits ``x`` fp32 ``[10, 4098]``: steps 2-6 of the
+    ``sample`` kernel (``kernels/sample.py``) in torch, for rows whose logits are not the head's own. ``recent`` is the
+    stream's repetition window ``i32 [96, 6]``; ``u``, ``force`` and ``allow_eoa`` have one entry per codebook."""
+    dev = x.device
+    c, v = x.shape
+    x = x.clone()
+    x[:, AUDIO.valid:] = float("-inf")
+    allow = torch.as_tensor(list(allow_eoa), dtype=torch.bool, device=dev)
+    x[:, AUDIO.eoa] = torch.where(allow, x[:, AUDIO.eoa], torch.full_like(x[:, AUDIO.eoa], float("-inf")))
+    window = recent.long().t()                                        # [6, 96]
+    seen = torch.zeros(c, v, dtype=torch.bool, device=dev)
+    valid = (window >= 0) & (window < AUDIO.eoa)
+    seen[:PENALTY_CODEBOOKS].scatter_(1, window.clamp(0, AUDIO.eoa - 1), valid)
+    penalty = float(sampling.repetition_penalty)
+    x = torch.where(seen, torch.where(x > 0, x / penalty, x * penalty), x)
+    forced = torch.as_tensor(list(force), dtype=torch.long, device=dev)
+    if sampling.temperature <= 0:
+        out = x.argmax(-1)
+    else:
+        scaled = x / max(float(sampling.temperature), 1e-8)
+        values, indices = torch.sort(scaled, dim=-1, descending=True, stable=True)
+        values, indices = values[:, :MAX_CANDIDATES], indices[:, :MAX_CANDIDATES]
+        k = MAX_CANDIDATES if sampling.top_k <= 0 else min(int(sampling.top_k), MAX_CANDIDATES)
+        pos = torch.arange(MAX_CANDIDATES, device=dev)
+        probs = torch.softmax(values.masked_fill(pos[None] >= k, float("-inf")), dim=-1)
+        probs = probs.masked_fill(probs.cumsum(-1) - probs > float(sampling.top_p), 0.0)
+        probs[:, 0] = torch.where(probs.sum(-1) <= 0, torch.ones_like(probs[:, 0]), probs[:, 0])
+        target = torch.as_tensor(list(u), dtype=torch.float32, device=dev) * probs.sum(-1)
+        hit = (probs.cumsum(-1) > target[:, None]) & (probs > 0)
+        first = torch.where(hit, pos, MAX_CANDIDATES).amin(-1)
+        last = torch.where(probs > 0, pos, -1).amax(-1)
+        out = indices.gather(-1, torch.where(first < MAX_CANDIDATES, first, last)[:, None])[:, 0]
+    return torch.where(forced >= 0, forced, out)
+
+
+def text_logprobs(logits: torch.Tensor, masks: torch.Tensor | None, chosen: Sequence[int],
+                  count: int) -> tuple[list[float], list[list[float]], list[list[int]]]:
+    """Log-probabilities at temperature 1 of text rows: ``logits [M, V]`` (the head's), ``masks`` bool ``[M, V]`` (True
+    = the id may be written) or None. Returns each row's log-probability of its ``chosen`` id, and the ``count``
+    likeliest ids' log-probabilities and ids, most likely first."""
+    x = softcap(logits)
+    if masks is not None:
+        x = x.masked_fill(~masks, float("-inf"))
+    logp = torch.log_softmax(x, dim=-1)
+    picked = logp.gather(1, torch.as_tensor(list(chosen), dtype=torch.long, device=x.device)[:, None])[:, 0]
+    if count < 1:
+        return picked.tolist(), [[] for _ in chosen], [[] for _ in chosen]
+    top, ids = torch.topk(logp, count, dim=-1)
+    return picked.tolist(), top.tolist(), ids.tolist()
 
 
 class SamplerInputs:

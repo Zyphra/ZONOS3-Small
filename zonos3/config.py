@@ -21,7 +21,7 @@ TOKENS: dict[str, int] = {
 }
 ID_NAMES = {v: k for k, v in TOKENS.items()}
 SYSTEM, USER, ASSISTANT, END, AUDIO = (TOKENS[k] for k in ("system", "user", "assistant", "end", "audio"))
-STREAM, MORE, EOT = TOKENS["stream"], TOKENS["more"], TOKENS["eot"]
+STREAM, MORE, EOT, AHEAD = TOKENS["stream"], TOKENS["more"], TOKENS["eot"], TOKENS["ahead"]
 PAUSE_EDGES = (0.35, 0.5, 0.65, 0.85, 1.15, 1.5, 2.0, 2.8, 3.7, 5.0)
 
 

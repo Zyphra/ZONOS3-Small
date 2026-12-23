@@ -30,7 +30,7 @@ Inference engine, OpenAI-compatible server, Python library, and web studio for *
 ## Capabilities
 
 - **Text-to-speech, voice cloning & voice design** — zero-shot cloning from one or several reference clips (1–240 s total), registered persistent voices, **voice design from a written description** (e.g., *"Whispering, close to the mic asmr speaker"*), acoustic/studio quality steering via `instructions`, and streaming output
-- **Freeform expressive tags, pronunciation & pauses** — natural-language inline delivery, pronunciation, and scene tags (such as `[laughs]`, `[dog barking in the background]`, `[nvidia pronounced en vi dee uh]`, `[seething and growling with rage]`, `[clears throat and pauses]`), 65 canonical non-speech sound events (`zonos3.tags.TAG_VOCAB`), timed `[pause:x]` gaps, and optional spoken-form normalization across 43 languages via [zyphra-textnorm](https://github.com/Zyphra/zyphra-textnorm)
+- **Freeform expressive tags, pronunciation & pauses** — natural-language inline delivery, pronunciation, and scene tags (such as `[laughs]`, `[dog barking in the background]`, `[nvidia pronounced en vi dee uh]`, `[seething and growling with rage]`, `[clears throat and pauses]`), non-speech sound events such as `[laughs]`, `[sighs]` or `[breath]`, timed `[pause:x]` gaps, classifier-free guidance toward the voice, the instructions and the tags, and optional spoken-form normalization across 43 languages via [zyphra-textnorm](https://github.com/Zyphra/zyphra-textnorm)
 - **Incremental-text TTS** — feed text piece by piece over WebSocket or Python (e.g., from an LLM); audio begins once 3 words arrive while preserving prosody across chunks
 - **Multi-speaker & full scene generation** — multiple reference voices or inline character/environment descriptions addressed with `[speaker:1]`, `[speaker:2]`, ... and up to 16 turns of dialogue history
 - **Prompt-controlled & descriptive ASR / translation** — speech-to-text across 100+ languages (streaming, speaker labels, pause markers, windowed transcription for clips >300 s), custom output formatting via `instructions` (including descriptive ASR wrapping speaker, delivery, emotion, breaths, and background sounds in `[square brackets]`, language-switch tags, or structured YAML/JSON), and speech translation into 195 languages
@@ -187,6 +187,7 @@ When API keys are configured, every route except `GET /health` requires `Authori
 | `POST /v1/audio/generations` | Sound generation from a text prompt |
 | `POST /v1/audio/continuations` | Raw audio continuation of an uploaded clip |
 | `WS /v1/audio/speech/stream` | Streaming TTS from incremental text |
+| `WS /v1/audio/transcriptions/stream` | Transcription of audio that arrives in pieces |
 | `GET /health`, `GET /metrics`, `GET /v1/models` | Readiness, Prometheus metrics, and model listing |
 
 Every generation route accepts optional sampling fields: `temperature`, `top_p`, `top_k`, `repetition_penalty`, `seed`, and `max_new_tokens`.
@@ -216,7 +217,8 @@ Key request options on `POST /v1/audio/speech`:
 - **Streaming & usage**: `stream` defaults to `true`. Set `stream_format: "sse"` for `speech.audio.delta` / `speech.audio.done` events (usage is reported in `speech.audio.done`). With `"stream": false`, usage is returned in the `x-usage-input-tokens`, `x-usage-output-tokens`, `x-usage-total-tokens`, and `x-finish-reason` response headers.
 - **Text normalization**: Pass `language` (an ISO code like `de`, locale like `pt-BR`, or English name like `German`; 43 languages supported) to normalize `input` and `history` to spoken form via `zyphra-textnorm` (e.g., `"It costs $5.32."` → `"It costs five dollars thirty two cents."`). Omit `language` or pass `"auto"` to speak text as typed. Enclosing quotation marks around the input are stripped automatically.
 - **Pause tags**: Insert `[pause:x]` (seconds) for timed gaps. Tags shorter than `0.35` s are dropped. Any tag ≥ `0.35` s enables pause mode automatically, or pass `pauses: true` explicitly; realized pauses are typically shorter than the written duration. With multiple speakers, paused input must open with a `[speaker:k]` tag, and each speaker turn is generated as its own exchange.
-- **Expressive, pronunciation & non-speech tags**: Insert bracketed directions inline—both freeform delivery/pronunciation/scene cues (e.g., `[dog barking in the background]`, `[nvidia pronounced en vi dee uh]`, `[seething and growling with rage]`, `[clears throat and pauses]`) and the 65 canonical non-speech events (`zonos3.tags.TAG_VOCAB`), including `[Laughter]`, `[Chuckle]`, `[Giggle]`, `[Sigh]`, `[Breath]`, `[Gasp]`, `[Cough]`, `[Sniff]`, `[Yawn]`, `[Groan]`, `[Hmph]`, `[Phew]`, and `[Throat Clearing]`. Common aliases and angle-bracket spellings (such as `[laughs]`, `<laugh>`, `[LAUGHING]`) are normalized to their canonical form (`[Laughter]`), and markup such as `**bold**` or `<b>` is stripped. Parenthesized `(laughs)` and `*sighs*` are kept as spoken text.
+- **Expressive, pronunciation & non-speech tags**: Insert bracketed directions inline—both freeform delivery/pronunciation/scene cues (e.g., `[dog barking in the background]`, `[nvidia pronounced en vi dee uh]`, `[seething and growling with rage]`, `[clears throat and pauses]`) and non-speech events such as `[laughs]`, `[Laughter]`, `[sighs]`, `[breath]`, `[gasps]`, `[coughs]` or `[clears throat]`. A square-bracket tag reaches the model exactly as typed: the training text holds each event in many spellings, so none is respelled. Angle-bracket and full-width spellings take their bracket form (`<laugh>` → `[Laughter]`), and markup such as `**bold**` or `<b>` is stripped. Parenthesized `(laughs)` and `*sighs*` are kept as spoken text.
+- **Guidance**: `reference_cfg`, `instruction_cfg` and `tag_cfg` (each `1`–`5`, default `1` = off) are classifier-free guidance scales toward the reference voices, the `instructions`, and the expressive bracket tags of `input`. For each scale above `1` whose condition the request has, the request also runs without that condition, and every audio frame is drawn from `full + (scale − 1) · (full − without)`. Each active scale takes one more of the server's `--max-streams` slots for the length of the request, so a request with all three costs as much as four.
 
 Voice design and inline tags example:
 
@@ -244,6 +246,19 @@ curl -s http://localhost:8000/v1/audio/translations -F file=@speech.wav -F langu
 
 `speaker_labels` and `pauses` are mutually exclusive (`400` if both are set). Optional `instructions` (which can steer descriptive tagging, language-switch markers, or structured formats like YAML/JSON) and `prompt` (preceding text context) share a 256-token budget: an over-long `prompt` is truncated to its most recent tokens, while over-long `instructions` return `400`.
 
+#### Streaming transcription over WebSocket
+
+Connect to `WS /v1/audio/transcriptions/stream` to transcribe audio while it is still arriving. The model is given the audio `chunk_seconds` at a time and writes the text of each chunk before it needs the next one.
+
+| Client message | Description |
+|---|---|
+| `{"type": "session.config", "sample_rate": 16000, "chunk_seconds": 2.0, ...}` | Required first message (may be resent between recordings). `sample_rate` (default `16000`) is that of the audio you send; `chunk_seconds` (default `2.0`, `0.5`–`10`; training used `0.5`–`3`) is how much audio the model reads at a time. Also `instructions`, `max_seconds` (default 300) and sampling fields. |
+| binary frame | The recording as 16-bit signed little-endian mono PCM, cut anywhere. |
+| `{"type": "input.done"}` | Ends the recording; keeps the connection open. |
+| `{"type": "session.close"}` | Cancels any active transcription and closes the session. |
+
+The server responds with `session.configured`, then `transcript.text.delta` events as text is written, `transcript.text.done` (with the whole `text`, `usage` and `finish_reason`) and `session.done`. Streaming transcripts are plain text: speaker labels, pause marks and `prompt` context are not available here.
+
 ### Chat & audio captioning
 
 Send text and `input_audio` content parts to `POST /v1/chat/completions` (set `task: "caption"` for audio captioning; responses are text-only — use `/v1/audio/speech` for audio output). Leading text-only `system` or `developer` messages are accepted as the system prompt (up to 4096 tokens, `task: "chat"` only).
@@ -254,6 +269,8 @@ Send text and `input_audio` content parts to `POST /v1/chat/completions` (set `t
   printf '"}}, {"type": "text", "text": "What is happening in this recording?"}]}]}'
 } | curl -s http://localhost:8000/v1/chat/completions -H 'content-type: application/json' --data-binary @-
 ```
+
+Set `logprobs: true` to get the log-probability of every generated token in `choices[0].logprobs.content`, and `top_logprobs` (`0`–`100`) for that many of the likeliest tokens at each position. They are computed at temperature 1 over the tokens an answer may contain, whatever the sampling settings; streamed, each chunk carries the entries of its tokens.
 
 ### Sound generation, audio & text continuation
 
@@ -281,12 +298,14 @@ Connect to `WS /v1/audio/speech/stream` to synthesize speech from text that arri
 
 | Client message | Description |
 |---|---|
-| `{"type": "session.config", "voice": "alice", "response_format": "pcm", ...}` | Required first message (may be resent between utterances). Defaults to `pcm` (s16le, 24 kHz mono). Supports `voice`, `references`, `ref_audio`, `ref_text`, `instructions`, `language`, `pauses`, `sample_rate`, `max_seconds`, and sampling fields. |
+| `{"type": "session.config", "voice": "alice", "response_format": "pcm", ...}` | Required first message (may be resent between utterances). Defaults to `pcm` (s16le, 24 kHz mono). Supports `voice`, `references`, `ref_audio`, `ref_text`, `instructions`, `language`, `pauses`, `sample_rate`, `max_seconds`, `lookahead`, `reference_cfg`, `instruction_cfg`, `tag_cfg`, and sampling fields. |
 | `{"type": "input.text", "text": "..."}` | Appends text to the current utterance. |
 | `{"type": "input.done"}` | Finalizes the current utterance; keeps the connection open. |
 | `{"type": "session.close"}` | Cancels any active utterance and closes the session. |
 
-The server responds with `session.configured`, followed per utterance by `audio.start`, binary audio frames, `audio.done` (with `usage` and `finish_reason`), and `session.done`. Audio starts once 3 words arrive.
+The server responds with `session.configured`, followed per utterance by `audio.start`, binary audio frames, `audio.done` (with `usage` and `finish_reason`), and `session.done`. Audio starts once 4 words arrive (3 plus the lookahead).
+
+`lookahead` (`0`–`3` words, default `1`) lets the model see the next words before it voices a piece of text: each piece is spoken without its last `lookahead` words, which are shown to the model as a preview and spoken with the following piece, so audio trails the text by that many words. Keep it at `1` or more when text arrives a few words at a time: without a preview the model often does not stop where a piece ends (in our test, text fed four words at a time came out with 42–78% word errors at `0` and about 6% at `1`).
 
 ```python
 import asyncio
@@ -357,14 +376,26 @@ stream.feed("this text arrives in pieces.")
 stream.end()
 pcm = stream.audio()
 
+# Lookahead and guidance (each guidance scale above 1 uses one more stream slot)
+stream = engine.speak_stream(voices=["alice"], lookahead=2)   # default 1
+pcm = engine.speak("[whispering] Keep it down.", voices=["alice"], reference_cfg=2.0, tag_cfg=1.5).audio()
+
 # Transcription & translation
 wave, sr = read_wav("speech.wav")
 print(engine.transcribe(wave, sr).text())
+
+# Transcription of audio that arrives in pieces
+live = engine.transcribe_stream()
+for start in range(0, len(wave), 2 * sr):                      # 2 s at a time
+    live.feed(wave[start:start + 2 * sr], sr, final=start + 2 * sr >= len(wave))
+print(live.text())                                             # or iterate the stream for Text events as they come
 print(engine.transcribe(wave, sr, speaker_labels=True).text())
 print(engine.translate(wave, sr, language="French").text())
 
 # Chat with audio and text
 answer = engine.chat([Turn("user", [(wave, sr), "Summarize this clip."])]).text()
+for ev in engine.chat([Turn("user", ["Is the sky blue?"])], top_logprobs=5):   # Logprob events precede each token's Text
+    print(ev)
 
 # Sound generation, audio continuation, text completion
 rain = engine.generate_audio("Rain falling on a tin roof.", max_seconds=8).audio()
