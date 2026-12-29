@@ -1,7 +1,7 @@
 """Sampling parameters and the host side of the ``sample`` kernel (``zonos3.kernels.sample``).
 
-* ``Sampling``: per-request parameters. ``AUDIO_DEFAULT`` = (0.75, 80, 0.69, 2.4) are the sampling defaults of the
-  vLLM-Omni Zonos3 deployment (``deploy/zonos3.yaml``); ``TEXT_DEFAULT`` = greedy.
+* ``Sampling``: per-request parameters. ``AUDIO_DEFAULT`` = (0.75, 80, 0.5, 2.4) are the speech sampling defaults
+  (matching production Zonos3-Small); ``TEXT_DEFAULT`` = greedy.
 * ``Uniforms``: one CPU ``torch.Generator`` per stream; every step draws ``DRAWS`` = 11 uniforms (10 audio codebooks
   + 1 text id) whatever the stream samples, so a stream's results depend only on its seed, never on the batch.
 * ``SamplerInputs``: packs per-row parameters into one pinned host buffer and uploads it with a single copy into
@@ -55,7 +55,7 @@ class Sampling:
             raise ValueError(f"repetition_penalty must be > 0, got {self.repetition_penalty}")
 
 
-AUDIO_DEFAULT = Sampling(temperature=0.75, top_k=80, top_p=0.69, repetition_penalty=2.4)
+AUDIO_DEFAULT = Sampling(temperature=0.75, top_k=80, top_p=0.5, repetition_penalty=2.4)
 TEXT_DEFAULT = Sampling(temperature=0.0, top_k=0, top_p=1.0, repetition_penalty=1.0)
 
 

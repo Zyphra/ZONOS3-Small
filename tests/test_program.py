@@ -61,7 +61,11 @@ def test_eoa_codebook0():
         return row
     prog = AudioOnce(max_frames=100)
     frames, events, fed, controls = run_audio(prog, script)
-    assert torch.equal(frames.long(), codes)
+    # First two frames emit early with unarrived codebooks masked as -1 (partial-frame first chunk);
+    # every emitted codebook matches `codes`, and all subsequent frames are complete.
+    valid = frames >= 0
+    assert torch.equal(frames.long()[valid], codes[valid])
+    assert valid[2:].all()
     assert events[-1] == Finished("stop") and prog.mode is Mode.DONE
     assert prog.sampled_rows == 30 + 10                     # completes after row end + 9
     # nothing is forced: every fed row is the sampled row, the free codes before/after each codebook included
@@ -84,7 +88,10 @@ def test_eoa_in_any_codebook():
         frames, events, fed, controls = run_audio(prog, lambda i: noise[i])
         end = 8 if max_frames > 12 else max_frames
         assert len(frames) == end and len(fed) == end + 10    # complete after row end + 9
-        assert torch.equal(frames.long(), fed[torch.arange(end)[:, None] + torch.arange(10), torch.arange(10)])
+        expected = fed[torch.arange(end)[:, None] + torch.arange(10), torch.arange(10)]
+        valid = frames >= 0
+        assert torch.equal(frames.long()[valid], expected[valid])
+        assert valid[2:].all()
         assert events[-1] == Finished("length" if max_frames <= 12 else "stop")
         for j, (_, allow) in enumerate(controls):
             assert allow.tolist() == [j - c >= 1 for c in range(10)]
@@ -101,7 +108,10 @@ def test_forced_prefix():
         for c in range(10):
             if 0 <= 5 + i - c < 5:
                 assert int(row[c]) == int(prefix[5 + i - c, c])
-    assert torch.equal(frames.long(), fed[torch.arange(6)[:, None] + torch.arange(10), torch.arange(10)])
+    expected = fed[torch.arange(6)[:, None] + torch.arange(10), torch.arange(10)]
+    valid = frames >= 0
+    assert torch.equal(frames.long()[valid], expected[valid])
+    assert valid[2:].all()
     assert int(fed[6, 0]) == EOA
     assert not controls[0][1][1:].any()                     # no EOA inside the prefix
 

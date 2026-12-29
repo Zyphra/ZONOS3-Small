@@ -385,7 +385,9 @@ def test_speech_pauses_and_history_reach_engine(client, engine):
     assert sr == 16000
     assert client.post("/v1/audio/speech", json={"input": "x", "response_format": "pcm"}).status_code == 200
     _, _, kw = engine.last("speak")
-    assert kw["pauses"] is False and kw["history"] == []
+    assert kw["pauses"] is True and kw["history"] == []
+    assert client.post("/v1/audio/speech", json={"input": "x", "pauses": False, "response_format": "pcm"}).status_code == 200
+    assert engine.last("speak")[2]["pauses"] is False
 
 
 def test_speech_language(client, engine):
@@ -995,7 +997,7 @@ def test_speech_guidance_fields(client, engine):
                                               "tag_cfg": 3.5, "response_format": "pcm"})
     assert r.status_code == 200, r.text
     kw = engine.last("speak")[2]
-    assert kw["reference_cfg"] == 2.0 and kw["tag_cfg"] == 3.5 and "instruction_cfg" not in kw   # 1 is off
+    assert kw["reference_cfg"] == 2.0 and kw["instruction_cfg"] == 1.0 and kw["tag_cfg"] == 3.5   # 1.0 overrides default off
     client.post("/v1/audio/speech", json={"input": "Hi", "response_format": "pcm"})
     assert not {"reference_cfg", "instruction_cfg", "tag_cfg"} & set(engine.last("speak")[2])
     for bad in (0.5, 5.5):

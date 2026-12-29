@@ -98,8 +98,8 @@ class _GuidanceFields(_Model):
     tag_cfg: GuidanceScale | None = None
 
     def guidance(self) -> dict[str, float]:
-        """The scales the client set above 1."""
-        return {k: v for k in ("reference_cfg", "instruction_cfg", "tag_cfg") if (v := getattr(self, k)) and v > 1.0}
+        """The scales the client explicitly set (including 1.0 to override engine defaults off)."""
+        return {k: v for k in ("reference_cfg", "instruction_cfg", "tag_cfg") if (v := getattr(self, k)) is not None}
 
 
 class SpeechRequest(SamplingFields, _VoiceFields, _LanguageField, _GuidanceFields):
@@ -110,7 +110,7 @@ class SpeechRequest(SamplingFields, _VoiceFields, _LanguageField, _GuidanceField
     stream: bool = True
     stream_format: Literal["audio", "sse"] = "audio"
     sample_rate: SampleRate | None = None
-    pauses: bool = False
+    pauses: bool = True
     history: list[HistoryItem] | None = Field(None, max_length=MAX_HISTORY)
 
     @field_validator("speed")
@@ -232,7 +232,7 @@ class SessionConfig(SamplingFields, _VoiceFields, _LanguageField, _GuidanceField
     response_format: AudioFormat = "pcm"
     sample_rate: SampleRate | None = None
     max_seconds: float | None = Field(None, gt=0.0, le=600.0)
-    pauses: bool = False
+    pauses: bool = True
     lookahead: int = Field(1, ge=0, le=3)   # words previewed after each chunk of text (⟨ahead⟩)
 
 

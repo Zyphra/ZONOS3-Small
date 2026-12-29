@@ -1125,8 +1125,8 @@ class Engine:
 
         self.voices[name] = voice
         streams = []
-        for build in (lambda: prompt.tts(self.tokenizer, "", voices=(voice,), x_tts=self.cfg.refcomp_x_tts),
-                      lambda: prompt.tts_stream(self.tokenizer, voices=(voice,), x_tts=self.cfg.refcomp_x_tts)):
+        for build in (lambda: prompt.tts(self.tokenizer, "", voices=(voice,), pauses=True, x_tts=self.cfg.refcomp_x_tts),
+                      lambda: prompt.tts_stream(self.tokenizer, voices=(voice,), pauses=True, x_tts=self.cfg.refcomp_x_tts)):
             ops, _, cut = build()
             for r in self.replicas:
                 streams.append(self._prefix_only(ops[:cut], r))
@@ -1255,19 +1255,19 @@ class Engine:
             return lambda t: prompt.drop_short_pauses(tags.normalize(t))
         return lambda t: prompt.drop_short_pauses(textnorm.normalize(tags.normalize(t), code))
 
-    def speak(self, text: str, *, voices=(), instructions: str | None = None, pauses: bool = False,
+    def speak(self, text: str, *, voices=(), instructions: str | None = None, pauses: bool = True,
               history=(), sampling=None, max_seconds: float | None = None, language: str | None = None,
-              reference_cfg: float | None = None, instruction_cfg: float | None = None,
-              tag_cfg: float | None = None) -> Stream:
+              reference_cfg: float | None = 1.4, instruction_cfg: float | None = 2.0,
+              tag_cfg: float | None = 1.5) -> Stream:
         """Speech for `text`. Bracket tags reach the model as written; with `language` (a code such as ``"de"`` or a
         name such as ``"German"``) the text and the history turns are normalized to their spoken form ("$5" -> "five
         dollars"). A quotation mark enclosing the text is dropped.
 
         `reference_cfg`, `instruction_cfg` and `tag_cfg` are classifier-free guidance scales in [1, 5] (1 or None:
-        off) toward the voices, the instructions and the expressive bracket tags of the text. Each scale above 1 whose
-        condition the request has runs the request a second time without that condition, in a stream slot of its own,
-        and every audio row is drawn from ``full + (scale - 1) * (full - without)`` of the soft-capped logits, summed
-        over the active scales."""
+        off; defaults 1.4 / 2.0 / 1.5) toward the voices, the instructions and the expressive bracket tags of the text.
+        Each scale above 1 whose condition the request has runs the request a second time without that condition, in a
+        stream slot of its own, and every audio row is drawn from ``full + (scale - 1) * (full - without)`` of the
+        soft-capped logits, summed over the active scales."""
         from . import prompt
 
         scales = prompt.guidance_scales(reference_cfg, instruction_cfg, tag_cfg)
@@ -1285,9 +1285,9 @@ class Engine:
                              max_new_rows=program.max_rows, cut=cut, twins=twins)
 
     def speak_stream(self, *, voices=(), instructions: str | None = None, speaker: int | None = None,
-                     pauses: bool = False, sampling=None, max_seconds: float | None = None,
-                     language: str | None = None, lookahead: int = 1, reference_cfg: float | None = None,
-                     instruction_cfg: float | None = None, tag_cfg: float | None = None) -> FedStream:
+                     pauses: bool = True, sampling=None, max_seconds: float | None = None,
+                     language: str | None = None, lookahead: int = 1, reference_cfg: float | None = 1.4,
+                     instruction_cfg: float | None = 2.0, tag_cfg: float | None = 1.5) -> FedStream:
         """Streamed speech for text fed with ``.feed()``; each chunk is prepared as the text of `speak`. With `pauses`
         the fed ``[pause:x]`` tags are the only long pauses (pause mode). `lookahead` (0-3, default 1): words each
         chunk leaves unspoken and shows the model as a preview of what follows (``program.StreamedTTS``); the first
