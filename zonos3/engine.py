@@ -294,9 +294,19 @@ class Replica:
             failures = 0
             while True:
                 with self.cond:
-                    while self.running and not self._has_work():
+                    while self.running and (
+                        not self._has_work()
+                        or (
+                            len(self.active) == 1
+                            and not self.queue
+                            and not self.cancelled
+                            and next(iter(self.active.values())).frames_emitted > 0
+                            and next(iter(self.active.values())).t_first_audio is None
+                            and not next(iter(self.active.values())).finished
+                        )
+                    ):
                         self.lm_beat = time.monotonic()
-                        self.cond.wait(timeout=0.05)
+                        self.cond.wait(timeout=0.02)
                     if not self.running:
                         return
                 self.lm_beat = time.monotonic()

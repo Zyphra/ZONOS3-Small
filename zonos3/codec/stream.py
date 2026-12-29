@@ -317,9 +317,10 @@ class Zonos3DecoderSlots:
         for codebook_index, residual_quantizer in enumerate(
             quantizer.residual_quantizers
         ):
+            cb = codes[:, codebook_index + 1]
             hidden_states = hidden_states + residual_quantizer.decode(
-                codes[:, codebook_index + 1]
-            )
+                cb.clamp_min(0)
+            ) * (cb >= 0).unsqueeze(1).to(hidden_states.dtype)
         seen_frame_counts = self.seen_frame_counts[row_slots]
         for stage_index, stage in enumerate(self.decoder.transformer_stages):
             if stage_index == 0:
@@ -630,7 +631,7 @@ class CodecStreams:
         # Every device call runs on one private thread and CUDA stream, whatever thread calls: the per-thread cuBLAS and
         # cuDNN handles, cuFFT plans and allocator blocks the warm stream of capture_all creates are the ones serving
         # uses. (A first synthesis on a new thread spent 24 ms creating handles; measured on an H100.)
-        self.stream = torch.cuda.Stream(self.device)
+        self.stream = torch.cuda.Stream(self.device, priority=-1)
         self._worker = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="zonos3-codec")
         torch.cuda.synchronize(self.device)
 

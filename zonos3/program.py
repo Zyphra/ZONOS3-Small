@@ -127,7 +127,9 @@ class AudioSpan:
     The first row holding an EOA ends the audio at frame `end = j - c_max` (`c_max` = its highest codebook with EOA);
     frames `F0 <= f < end` are emitted once their codebook 9 exists, and the span is complete after row `end + 9`."""
 
-    def __init__(self, max_frames: int, prefix: torch.Tensor | None = None):
+    def __init__(self, max_frames: int, prefix: torch.Tensor | None = None,
+                 stream_codebooks: int | None = None):
+        import os
         self.prefix = None if prefix is None or len(prefix) == 0 else prefix.to(torch.long)
         self.F0 = 0 if self.prefix is None else len(self.prefix)
         if max_frames < 1:
@@ -138,6 +140,9 @@ class AudioSpan:
         self.end: int | None = None
         self.length_stop = False
         self.emitted = self.F0                 # next frame to emit
+        if stream_codebooks is None:
+            stream_codebooks = int(os.environ.get("ZONOS3_STREAM_CODEBOOKS", "1"))
+        self.stream_codebooks = max(1, min(N_CODEBOOKS, int(stream_codebooks)))
 
     @property
     def complete(self) -> bool:
@@ -169,6 +174,29 @@ class AudioSpan:
                 self.end = max(j - c_max, 0)
                 self.length_stop = j == self.max_frames and c_max == 0
         self.j += 1
+        # Early partial-frame first chunk (first_only): once the first two frames have their first
+        # `stream_codebooks` codebooks (2 frames satisfy the codec's 1-frame boundary holdback in a
+        # single 2-frame push), emit them with missing residual codebooks as -1. Frame 2+ wait for
+        # all 10 codebooks.
+        if self.stream_codebooks < N_CODEBOOKS and self.emitted == self.F0:
+            ready = j - (self.stream_codebooks - 1) + 1
+            if self.end is not None:
+                ready = min(ready, self.end)
+            if ready >= self.F0 + 2:
+                stop = self.F0 + 2
+                frames = torch.full((stop - self.emitted, N_CODEBOOKS), -1, dtype=torch.long)
+                for i, f in enumerate(range(self.emitted, stop)):
+                    for c in range(N_CODEBOOKS):
+                        idx = f + c - self.F0
+                        if idx < len(self.rows):
+                            v = int(self.rows[idx][c])
+                            if 0 <= v < CODEBOOK_SIZE:
+                                frames[i, c] = v
+                            elif c == 0:
+                                frames[i, c] = min(max(v, 0), CODEBOOK_SIZE - 1)
+                self.emitted = stop
+                return frames.to(torch.int16)
+            return None
         last = j - (N_CODEBOOKS - 1)                      # the frame whose codebook 9 this row holds
         stop = last + 1 if self.end is None else min(last + 1, self.end)
         if stop <= self.emitted:

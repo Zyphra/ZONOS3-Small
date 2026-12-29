@@ -577,7 +577,75 @@ class LM:
             for seg in self.segments:
                 torch.cuda.synchronize(seg.device)
             self.graphs[("step", b)] = graphs
+        if len(self.segments) == 1:
+            self._capture_prefill(pools[self.first.device], capture_streams[self.first.device])
         self._reset_dry()
+
+    PREFILL_GRAPH_BUCKETS = (8, 12, 16, 20, 24, 32, 40, 48, 64, 96, 128)
+
+    def _capture_prefill(self, pool, capture_stream) -> None:
+        """Capture bucketed single-sequence prefill graphs (no override) for low-latency TTFA."""
+        dev = self.first.device
+        ws = self.prefill_ws[0]
+        self._ensure_final_buffers()
+        self._prefill_bufs: dict[int, dict[str, torch.Tensor]] = {}
+        self._prefill_graphs: dict[int, torch.cuda.CUDAGraph] = {}
+        for m in reversed(self.PREFILL_GRAPH_BUCKETS):
+            if m > self.max_prefill_rows:
+                continue
+            buf = {
+                "tokens_h": torch.zeros((m, self.cfg.n_codebooks + 1), dtype=torch.int64, pin_memory=True),
+                "tokens_d": torch.zeros((m, self.cfg.n_codebooks + 1), dtype=torch.int64, device=dev),
+                "pos_h": torch.arange(m, dtype=torch.int32, pin_memory=True),
+                "pos_d": torch.arange(m, dtype=torch.int32, device=dev),
+                "slots_h": torch.zeros((m,), dtype=torch.int32, pin_memory=True),
+                "slots_d": torch.zeros((m,), dtype=torch.int32, device=dev),
+                "start_h": torch.zeros((m,), dtype=torch.int32, pin_memory=True),
+                "start_d": torch.zeros((m,), dtype=torch.int32, device=dev),
+                "end_h": torch.full((m,), m, dtype=torch.int32, pin_memory=True),
+                "end_d": torch.full((m,), m, dtype=torch.int32, device=dev),
+                "ov_d": torch.full((m,), -1, dtype=torch.int32, device=dev),
+                "cu_h": torch.tensor([0, m], dtype=torch.int64, pin_memory=True),
+                "cu_d": torch.tensor([0, m], dtype=torch.int64, device=dev),
+                "cu_q_h": torch.tensor([0, m], dtype=torch.int32, pin_memory=True),
+                "cu_q_d": torch.tensor([0, m], dtype=torch.int32, device=dev),
+                "seq_slots_h": torch.zeros((1,), dtype=torch.int32, pin_memory=True),
+                "seq_slots_d": torch.zeros((1,), dtype=torch.int32, device=dev),
+                "used_h": torch.tensor([m], dtype=torch.int32, pin_memory=True),
+                "used_d": torch.tensor([m], dtype=torch.int32, device=dev),
+                "want_h": torch.tensor([m - 1], dtype=torch.int32, pin_memory=True),
+                "want_d": torch.tensor([m - 1], dtype=torch.int32, device=dev),
+                "pages_h": torch.zeros((1, self.max_pages), dtype=torch.int32, pin_memory=True),
+                "pages_d": torch.zeros((1, self.max_pages), dtype=torch.int32, device=dev),
+            }
+            buf["tokens_h"][:, :10] = self.cfg.audio_pad_id
+            buf["tokens_h"][:, 10] = self.cfg.text_pad
+            buf["tokens_d"].copy_(buf["tokens_h"])
+            meta = PassMeta(
+                decode=False, pos=buf["pos_d"], slots=buf["slots_d"], page_rows=buf["pages_d"],
+                seqused_k=buf["used_d"], row_start=buf["start_d"], row_end=buf["end_d"],
+                cu_seqlens=buf["cu_d"], cu_q=buf["cu_q_d"], seq_slots=buf["seq_slots_d"], max_q=m,
+            )
+            self.reserve(0, m)
+            buf["pages_d"].copy_(self.page_table_host[0:1])
+
+            def run():
+                self._embed(ws, buf["tokens_d"], m, None, buf["ov_d"])
+                self.segments[0].run(ws, m, meta)
+                self._final(ws, buf["want_d"], 1)
+
+            with torch.cuda.device(dev):
+                torch.cuda.synchronize(dev)
+                for _ in range(2):
+                    run()
+                torch.cuda.synchronize(dev)
+                graph = torch.cuda.CUDAGraph()
+                with torch.cuda.graph(graph, pool=pool, stream=capture_stream):
+                    run()
+                torch.cuda.synchronize(dev)
+            self.release(0)
+            self._prefill_bufs[m] = buf
+            self._prefill_graphs[m] = graph
 
     def _dry_inputs(self, b: int) -> None:
         """Inputs that keep a warm-up/capture pass in bounds (position 0 of slots 0..b-1, page 0)."""
@@ -607,6 +675,39 @@ class LM:
         n = sum(int(it.tokens.shape[0]) for it in items)
         if n == 0 or n > self.max_prefill_rows:
             raise ValueError(f"prefill of {n} rows (max {self.max_prefill_rows})")
+        # Fast path: single-sequence prefill without audio overrides via bucketed CUDA graph.
+        if (len(items) == 1 and len(self.segments) == 1 and items[0].override is None
+                and items[0].want and getattr(self, "_prefill_graphs", None)):
+            m = next((b for b in self.PREFILL_GRAPH_BUCKETS if b >= n and b in self._prefill_graphs), None)
+            if m is not None:
+                it = items[0]
+                l0 = self.length[it.slot]
+                self.reserve(it.slot, m)
+                buf = self._prefill_bufs[m]
+                buf["tokens_h"][:n].copy_(it.tokens)
+                if n < m:
+                    buf["tokens_h"][n:, :10] = cfg.audio_pad_id
+                    buf["tokens_h"][n:, 10] = cfg.text_pad
+                buf["pos_h"][:n].copy_(torch.arange(l0, l0 + n, dtype=torch.int32))
+                if n < m:
+                    buf["pos_h"][n:] = l0 + n
+                buf["slots_h"].fill_(it.slot)
+                buf["start_h"].fill_(l0)
+                buf["end_h"][:n] = l0 + n
+                if n < m:
+                    buf["end_h"][n:] = l0 + m + 100  # skip gdn_ring_update on padded rows
+                buf["cu_h"][1] = n
+                buf["cu_q_h"][1] = n
+                buf["seq_slots_h"][0] = it.slot
+                buf["used_h"][0] = l0 + n
+                buf["want_h"][0] = n - 1
+                buf["pages_h"][0].copy_(self.page_table_host[it.slot])
+                with torch.cuda.device(self.first.device):
+                    for k in ("tokens", "pos", "slots", "start", "end", "cu", "cu_q", "seq_slots", "used", "want", "pages"):
+                        buf[f"{k}_d"].copy_(buf[f"{k}_h"], non_blocking=True)
+                    self._prefill_graphs[m].replay()
+                self.length[it.slot] += n
+                return [0]
         for it in items:
             self.reserve(it.slot, int(it.tokens.shape[0]))
         tokens = torch.cat([it.tokens for it in items]).to(torch.int64)
