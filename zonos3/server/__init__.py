@@ -98,16 +98,16 @@ class EngineAPI(Protocol):
     """The subset of ``zonos3.engine.Engine`` the server uses (plan step 11)."""
 
     def speak(self, text: str, *, voices: Sequence[VoiceLike] = (), instructions: str | None = None,
-              pauses: bool = False, history: Sequence[HistoryTurn] = (),
+              pauses: bool = True, history: Sequence[HistoryTurn] = (),
               sampling: Mapping[str, Any] | None = None, max_seconds: float | None = None,
-              language: str | None = None, reference_cfg: float | None = None,
-              instruction_cfg: float | None = None, tag_cfg: float | None = None): ...
+              language: str | None = None, reference_cfg: float | None = 1.4,
+              instruction_cfg: float | None = 2.0, tag_cfg: float | None = 1.5): ...
 
     def speak_stream(self, *, voices: Sequence[VoiceLike] = (), instructions: str | None = None,
-                     pauses: bool = False, sampling: Mapping[str, Any] | None = None,
+                     pauses: bool = True, sampling: Mapping[str, Any] | None = None,
                      max_seconds: float | None = None, language: str | None = None, lookahead: int = 1,
-                     reference_cfg: float | None = None, instruction_cfg: float | None = None,
-                     tag_cfg: float | None = None) -> FedStreamLike: ...
+                     reference_cfg: float | None = 1.4, instruction_cfg: float | None = 2.0,
+                     tag_cfg: float | None = 1.5) -> FedStreamLike: ...
 
     def transcribe_stream(self, *, instructions: Sequence[str] = (), sampling: Mapping[str, Any] | None = None,
                           max_seconds: float | None = None) -> AudioFedStreamLike: ...
