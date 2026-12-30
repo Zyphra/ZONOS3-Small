@@ -310,7 +310,7 @@ class SamplerInputs:
         self._in_flight = True
 
     def sample(self, logits: torch.Tensor, recent: torch.Tensor, mask_bits: torch.Tensor,
-               out: torch.Tensor) -> torch.Tensor:
+               out: torch.Tensor, *, apply_softcap: bool = True) -> torch.Tensor:
         """``sample`` on the first ``logits.shape[0]`` rows. Audio reads ``recent`` (the slot pool ``i32[S,96,6]``) at
         ``slots`` and ignores ``mask_bits``; text reads ``mask_bits`` rows at ``mask_id`` and ignores ``recent``."""
         m = logits.shape[0]
@@ -318,4 +318,5 @@ class SamplerInputs:
             logits, self.u[:m], self.temperature[:m], self.top_k[:m], self.top_p[:m], self.penalty[:m], recent,
             self.allow_eoa[:m], self.force[:m], mask_bits, self.mask_id[:m], out,
             recent_slots=self.slots[:m] if self.kind == "audio" else None,
+            apply_softcap=apply_softcap,
         )

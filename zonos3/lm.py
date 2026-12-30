@@ -895,6 +895,13 @@ class Heads:
                     with torch.cuda.graph(g, pool=pool, stream=stream):  # a stream on this device (see LM.capture)
                         self._body(kind, m)
                     self.graphs[(kind, m)] = g
+            # Pre-compile the guided (apply_softcap=False) audio sampler kernel so the first guided step has no JIT stall.
+            inp_a = self.inputs[AUDIO]
+            inp_a.set_audio(0, _DRY, [0.5] * 10, [-1] * 10, [False] * 10, 0)
+            inp_a.upload()
+            dummy_guided = torch.zeros(1, self.lm.cfg.n_codebooks, self.lm.cfg.audio_vocab,
+                                       dtype=torch.float32, device=self.device)
+            inp_a.sample(dummy_guided, self.recent, self.mask_bits, self.out[AUDIO][:1], apply_softcap=False)
             self.recent.fill_(-1)
             torch.cuda.synchronize()
 
@@ -943,9 +950,10 @@ class Heads:
 
         Each item is ``(hidden_rows, scales, head_row)`` where ``hidden_rows[0]`` is the request's hidden row and
         ``hidden_rows[1:]`` are its twins' hidden rows with guidance ``scales``. Runs one batched head GEMM,
-        vectorized soft-capped CFG + top-k/top-p sampling, one batched ``recent_push``, and a single host sync."""
+        vectorized soft-capped CFG combination, the fused CuTe ``sample(..., apply_softcap=False)`` kernel,
+        one batched ``recent_push``, and a single pinned host sync."""
         from .kernels.sample import recent_push
-        from .sampling import Uniforms, sample_audio_batch, softcap
+        from .sampling import Uniforms, softcap
 
         if not items:
             return torch.empty((0, self.lm.cfg.n_codebooks), dtype=torch.int64)
@@ -955,7 +963,8 @@ class Heads:
         twin_idx: list[int] = []
         twin_owner: list[int] = []
         twin_w: list[float] = []
-        for i, (hrows, scales, _) in enumerate(items):
+        inp = self.inputs[AUDIO]
+        for i, (hrows, scales, r) in enumerate(items):
             base = len(all_hidden)
             all_hidden.extend(hrows)
             lead_idx.append(base)
@@ -963,8 +972,10 @@ class Heads:
                 twin_idx.append(base + j)
                 twin_owner.append(i)
                 twin_w.append(float(s) - 1.0)
+            inp.set_audio(i, r.sampling, Uniforms.audio(r.draws), r.force, r.allow_eoa, r.slot)
         b = len(items)
         with torch.cuda.device(self.device):
+            inp.upload()
             logits = self._head_logits(AUDIO, all_hidden).view(len(all_hidden), cfg.n_codebooks, cfg.audio_vocab)
             capped = softcap(logits)
             full = capped[torch.tensor(lead_idx, dtype=torch.long, device=self.device)]
@@ -972,24 +983,12 @@ class Heads:
                 owner = torch.tensor(twin_owner, dtype=torch.long, device=self.device)
                 t_idx = torch.tensor(twin_idx, dtype=torch.long, device=self.device)
                 w = torch.tensor(twin_w, dtype=torch.float32, device=self.device)[:, None, None]
-                guided = full.index_add(0, owner, w * (full[owner] - capped[t_idx]))
+                guided = full.index_add(0, owner, w * (full[owner] - capped[t_idx])).contiguous()
             else:
-                guided = full
-            slot_list = [r.slot for _, _, r in items]
-            slot_t = torch.tensor(slot_list, dtype=torch.long, device=self.device)
-            rows_out = sample_audio_batch(
-                guided,
-                [r.sampling for _, _, r in items],
-                [Uniforms.audio(r.draws) for _, _, r in items],
-                [r.force for _, _, r in items],
-                [r.allow_eoa for _, _, r in items],
-                self.recent[slot_t],
-            )
+                guided = full.contiguous()
             out = self.out[AUDIO][:b]
-            out.copy_(rows_out)
-            slots = self.inputs[AUDIO].slots[:b]
-            slots.copy_(slot_t.to(torch.int32))
-            recent_push(self.recent, slots, out)
+            inp.sample(guided, self.recent, self.mask_bits, out, apply_softcap=False)
+            recent_push(self.recent, inp.slots[:b], out)
             host = self.out_host[AUDIO][:b]
             host.copy_(out, non_blocking=True)
             self._done.record()
