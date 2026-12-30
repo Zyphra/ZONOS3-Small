@@ -281,3 +281,40 @@ def test_context_chunk():
     assert ContextChunk(latents(17), 8).row_count == 3
     with pytest.raises(ValueError):
         ContextChunk(latents(0), 8)
+
+
+def test_sample_audio_batch_matches_single():
+    """Batched guided audio sampling matches per-request ``sample_audio_row`` across mixed sampling configs."""
+    from zonos3.sampling import Sampling, sample_audio_batch, sample_audio_row
+
+    g = torch.Generator().manual_seed(123)
+    b = 8
+    logits = torch.randn(b, 10, 4098, generator=g) * 6.0
+    samplings = [
+        Sampling(temperature=0.75, top_k=80, top_p=0.5, repetition_penalty=2.4),
+        Sampling(temperature=0.0, top_k=0, top_p=1.0, repetition_penalty=1.0),
+        Sampling(temperature=1.2, top_k=0, top_p=0.8, repetition_penalty=1.5),
+        Sampling(temperature=0.5, top_k=10, top_p=0.9, repetition_penalty=2.0),
+        Sampling(temperature=0.75, top_k=80, top_p=0.5, repetition_penalty=2.4),
+        Sampling(temperature=0.0, top_k=80, top_p=0.5, repetition_penalty=2.4),
+        Sampling(temperature=0.9, top_k=128, top_p=1.0, repetition_penalty=1.0),
+        Sampling(temperature=0.3, top_k=5, top_p=0.2, repetition_penalty=3.0),
+    ]
+    us = [torch.rand(10, generator=g).tolist() for _ in range(b)]
+    forces = [[-1] * 10 if i % 2 == 0 else [42, -1, -1, 7, -1, -1, -1, -1, -1, 99] for i in range(b)]
+    allow_eoas = [[(c + i) % 2 == 0 for c in range(10)] for i in range(b)]
+    recents = torch.randint(-1, 4096, (b, 96, 6), generator=g, dtype=torch.int32)
+
+    batched = sample_audio_batch(logits, samplings, us, forces, allow_eoas, recents)
+    singles = torch.stack([
+        sample_audio_row(logits[i], samplings[i], us[i], forces[i], allow_eoas[i], recents[i])
+        for i in range(b)
+    ])
+    assert torch.equal(batched, singles)
+    # All-greedy fast path
+    greedy_samplings = [Sampling(temperature=0.0, top_k=0, top_p=1.0, repetition_penalty=2.4) for _ in range(b)]
+    assert torch.equal(
+        sample_audio_batch(logits, greedy_samplings, us, forces, allow_eoas, recents),
+        torch.stack([sample_audio_row(logits[i], greedy_samplings[i], us[i], forces[i], allow_eoas[i], recents[i])
+                     for i in range(b)]),
+    )

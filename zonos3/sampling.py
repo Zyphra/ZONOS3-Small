@@ -26,7 +26,8 @@ from .kernels.sample import AUDIO, MAX_CANDIDATES, PENALTY_CODEBOOKS, SOFTCAP, T
 
 __all__ = [
     "Sampling", "AUDIO_DEFAULT", "TEXT_DEFAULT", "Uniforms", "DRAWS", "SamplerInputs", "pack_mask_bits",
-    "recent_push", "sample", "softcap", "guided_logits", "sample_audio_row", "text_logprobs", "WINDOW",
+    "recent_push", "sample", "softcap", "guided_logits", "sample_audio_row", "sample_audio_batch", "text_logprobs",
+    "WINDOW",
     "PENALTY_CODEBOOKS", "MAX_CANDIDATES",
 ]
 
@@ -143,6 +144,56 @@ def sample_audio_row(x: torch.Tensor, sampling: Sampling, u: Sequence[float], fo
         last = torch.where(probs > 0, pos, -1).amax(-1)
         out = indices.gather(-1, torch.where(first < MAX_CANDIDATES, first, last)[:, None])[:, 0]
     return torch.where(forced >= 0, forced, out)
+
+
+def sample_audio_batch(x: torch.Tensor, samplings: Sequence[Sampling], us: Sequence[Sequence[float]],
+                       forces: Sequence[Sequence[int]], allow_eoas: Sequence[Sequence[bool]],
+                       recents: torch.Tensor) -> torch.Tensor:
+    """Batched audio sampling ``i64 [B, 10]`` from soft-capped (or guided) logits ``x`` fp32 ``[B, 10, 4098]``.
+
+    Vectorized equivalent of ``sample_audio_row`` across ``B`` requests: applies valid-range and EOA masks,
+    per-request repetition penalty over ``recents`` (``i32 [B, 96, 6]``), top-k/top-p sampling via
+    ``torch.topk(..., MAX_CANDIDATES)``, and forced-code overrides in a single GPU pass."""
+    dev = x.device
+    b, c, v = x.shape
+    x = x.clone()
+    x[:, :, AUDIO.valid:] = float("-inf")
+    allow = torch.as_tensor(list(allow_eoas), dtype=torch.bool, device=dev)          # [B, C]
+    x[:, :, AUDIO.eoa] = torch.where(allow, x[:, :, AUDIO.eoa], torch.full_like(x[:, :, AUDIO.eoa], float("-inf")))
+
+    window = recents.long().transpose(1, 2)                                          # [B, 6, 96]
+    seen = torch.zeros(b, c, v, dtype=torch.bool, device=dev)
+    valid = (window >= 0) & (window < AUDIO.eoa)
+    seen[:, :PENALTY_CODEBOOKS].scatter_(2, window.clamp(0, AUDIO.eoa - 1), valid)
+    penalties = torch.tensor([float(s.repetition_penalty) for s in samplings], dtype=torch.float32, device=dev)
+    p = penalties[:, None, None]
+    x = torch.where(seen, torch.where(x > 0, x / p, x * p), x)
+
+    forced = torch.as_tensor(list(forces), dtype=torch.long, device=dev)             # [B, C]
+    temps = torch.tensor([float(s.temperature) for s in samplings], dtype=torch.float32, device=dev)
+    greedy = temps <= 0
+    if bool(greedy.all()):
+        return torch.where(forced >= 0, forced, x.argmax(-1))
+
+    scaled = x / temps.clamp_min(1e-8)[:, None, None]
+    values, indices = torch.topk(scaled, MAX_CANDIDATES, dim=-1, largest=True, sorted=True)  # [B, C, K]
+    ks = torch.tensor(
+        [MAX_CANDIDATES if s.top_k <= 0 else min(int(s.top_k), MAX_CANDIDATES) for s in samplings],
+        dtype=torch.long, device=dev,
+    )
+    pos = torch.arange(MAX_CANDIDATES, device=dev)                                   # [K]
+    probs = torch.softmax(values.masked_fill(pos[None, None, :] >= ks[:, None, None], float("-inf")), dim=-1)
+    top_ps = torch.tensor([float(s.top_p) for s in samplings], dtype=torch.float32, device=dev)
+    probs = probs.masked_fill(probs.cumsum(-1) - probs > top_ps[:, None, None], 0.0)
+    probs[:, :, 0] = torch.where(probs.sum(-1) <= 0, torch.ones_like(probs[:, :, 0]), probs[:, :, 0])
+    target = torch.as_tensor([list(u) for u in us], dtype=torch.float32, device=dev) * probs.sum(-1)
+    hit = (probs.cumsum(-1) > target[:, :, None]) & (probs > 0)
+    first = torch.where(hit, pos, MAX_CANDIDATES).amin(-1)
+    last = torch.where(probs > 0, pos, -1).amax(-1)
+    sampled = indices.gather(-1, torch.where(first < MAX_CANDIDATES, first, last)[:, :, None])[:, :, 0]
+    if bool(greedy.any()):
+        sampled = torch.where(greedy[:, None], x.argmax(-1), sampled)
+    return torch.where(forced >= 0, forced, sampled)
 
 
 def text_logprobs(logits: torch.Tensor, masks: torch.Tensor | None, chosen: Sequence[int],

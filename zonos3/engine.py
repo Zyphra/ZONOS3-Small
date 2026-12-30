@@ -693,21 +693,29 @@ class Replica:
                                              and events[-1].reason == "stop"):
                         a.req.stream._put(reports[i])       # the stop token is not part of the answer
                 self._dispatch(a, events)
-        for a in guided:
-            self._sample_guided(a, [row_of[id(m)] for m in (a, *a.twins)])
+        if guided:
+            self._sample_guided_batch(guided, row_of)
 
-    def _sample_guided(self, a: Active, hidden_rows: list[int]) -> None:
-        """One audio row of a guided request, drawn from ``full + sum((scale - 1) * (full - twin))`` over its twins'
-        soft-capped logits (classifier-free guidance); the request and every twin are fed the row."""
-        twins = list(a.twins)
-        force, allow = a.req.program.audio_controls()
-        codes = self.lm.heads.sample_guided(hidden_rows, [t.req.scale for t in twins], a.slot, a.req.sampling,
-                                            a.uniforms.next(), force.tolist(), allow.tolist())
-        for t in twins:                         # before the request: a streamed leader then gives them its next chunk
-            t.sampled += 1
-            t.req.program.on_audio(codes)
-        a.sampled += 1
-        self._dispatch(a, a.req.program.on_audio(codes))
+    def _sample_guided_batch(self, guided: list[Active], row_of: dict[int, int]) -> None:
+        """Sample one audio row for every guided request in one batched GPU call and feed each request and its twins."""
+        from .lm import HeadRow
+
+        items = []
+        twins_per = []
+        for a in guided:
+            twins = list(a.twins)
+            twins_per.append(twins)
+            force, allow = a.req.program.audio_controls()
+            hrows = [row_of[id(m)] for m in (a, *twins)]
+            scales = [t.req.scale for t in twins]
+            items.append((hrows, scales, HeadRow(a.slot, a.req.sampling, a.uniforms.next(), force.tolist(), allow.tolist())))
+        rows_out = self.lm.heads.sample_guided_batch(items)
+        for a, twins, codes in zip(guided, twins_per, rows_out):
+            for t in twins:                     # before the request: a streamed leader then gives them its next chunk
+                t.sampled += 1
+                t.req.program.on_audio(codes)
+            a.sampled += 1
+            self._dispatch(a, a.req.program.on_audio(codes))
 
     def _logprobs(self, members: list, rows: list, ids: torch.Tensor) -> dict[int, Logprob]:
         """For the text rows just sampled whose program asks for them: the token's log-probability and the likeliest
