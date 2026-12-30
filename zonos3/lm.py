@@ -938,25 +938,70 @@ class Heads:
         linear(self.hsel[:m], self.lm.head[kind], None, logits)
         return logits
 
+    def sample_guided_batch(self, items: Sequence[tuple[Sequence[int], Sequence[float], HeadRow]]) -> torch.Tensor:
+        """Batched guided audio sampling (CPU i64 [B, 10]) for ``B`` guided requests in one GPU pass.
+
+        Each item is ``(hidden_rows, scales, head_row)`` where ``hidden_rows[0]`` is the request's hidden row and
+        ``hidden_rows[1:]`` are its twins' hidden rows with guidance ``scales``. Runs one batched head GEMM,
+        vectorized soft-capped CFG + top-k/top-p sampling, one batched ``recent_push``, and a single host sync."""
+        from .kernels.sample import recent_push
+        from .sampling import Uniforms, sample_audio_batch, softcap
+
+        if not items:
+            return torch.empty((0, self.lm.cfg.n_codebooks), dtype=torch.int64)
+        cfg = self.lm.cfg
+        all_hidden: list[int] = []
+        lead_idx: list[int] = []
+        twin_idx: list[int] = []
+        twin_owner: list[int] = []
+        twin_w: list[float] = []
+        for i, (hrows, scales, _) in enumerate(items):
+            base = len(all_hidden)
+            all_hidden.extend(hrows)
+            lead_idx.append(base)
+            for j, s in enumerate(scales, 1):
+                twin_idx.append(base + j)
+                twin_owner.append(i)
+                twin_w.append(float(s) - 1.0)
+        b = len(items)
+        with torch.cuda.device(self.device):
+            logits = self._head_logits(AUDIO, all_hidden).view(len(all_hidden), cfg.n_codebooks, cfg.audio_vocab)
+            capped = softcap(logits)
+            full = capped[torch.tensor(lead_idx, dtype=torch.long, device=self.device)]
+            if twin_idx:
+                owner = torch.tensor(twin_owner, dtype=torch.long, device=self.device)
+                t_idx = torch.tensor(twin_idx, dtype=torch.long, device=self.device)
+                w = torch.tensor(twin_w, dtype=torch.float32, device=self.device)[:, None, None]
+                guided = full.index_add(0, owner, w * (full[owner] - capped[t_idx]))
+            else:
+                guided = full
+            slot_list = [r.slot for _, _, r in items]
+            slot_t = torch.tensor(slot_list, dtype=torch.long, device=self.device)
+            rows_out = sample_audio_batch(
+                guided,
+                [r.sampling for _, _, r in items],
+                [Uniforms.audio(r.draws) for _, _, r in items],
+                [r.force for _, _, r in items],
+                [r.allow_eoa for _, _, r in items],
+                self.recent[slot_t],
+            )
+            out = self.out[AUDIO][:b]
+            out.copy_(rows_out)
+            slots = self.inputs[AUDIO].slots[:b]
+            slots.copy_(slot_t.to(torch.int32))
+            recent_push(self.recent, slots, out)
+            host = self.out_host[AUDIO][:b]
+            host.copy_(out, non_blocking=True)
+            self._done.record()
+            self._done.synchronize()
+        return host.clone()
+
     def sample_guided(self, hidden_rows: Sequence[int], scales: Sequence[float], slot: int, sampling,
                       draws: Sequence[float], force: Sequence[int], allow_eoa: Sequence[bool]) -> torch.Tensor:
         """One audio row (CPU i64 [10]) of a guided request: ``hidden_rows[0]`` is the request's hidden row, the others
         its twins' with guidance ``scales``. Draws from ``sampling.guided_logits`` with the request's repetition
         window (slot ``slot``), which the row is then pushed to."""
-        from .kernels.sample import recent_push
-        from .sampling import Uniforms, guided_logits, sample_audio_row
-
-        cfg = self.lm.cfg
-        with torch.cuda.device(self.device):
-            logits = self._head_logits(AUDIO, hidden_rows).view(len(hidden_rows), cfg.n_codebooks, cfg.audio_vocab)
-            row = sample_audio_row(guided_logits(logits, scales), sampling, Uniforms.audio(draws), force, allow_eoa,
-                                   self.recent[slot])
-            out = self.out[AUDIO][:1]
-            out[0].copy_(row)
-            slots = self.inputs[AUDIO].slots[:1]
-            slots.fill_(slot)
-            recent_push(self.recent, slots, out)
-            return row.cpu()
+        return self.sample_guided_batch([(hidden_rows, scales, HeadRow(slot, sampling, draws, force, allow_eoa))])[0]
 
     def text_logprobs(self, rows: Sequence[int], masks: Sequence[str | None], chosen: Sequence[int], count: int):
         """Log-probabilities of rows of the last ``sample(TEXT, ...)`` call (``sampling.text_logprobs``): ``rows``
