@@ -150,9 +150,10 @@ def _pack(key: Int32, index: Int32, vocab: cutlass.Constexpr) -> Int64:
 
 
 class Sample:
-    def __init__(self, spec: SampleSpec, indexed: bool):
+    def __init__(self, spec: SampleSpec, indexed: bool, apply_softcap: bool = True):
         self.spec = spec
         self.indexed = indexed
+        self.apply_softcap = apply_softcap
         self.threads = spec.threads
         self.warps = spec.threads // 32
         assert spec.vocab % spec.vec == 0 and spec.threads % GROUPS == 0 and spec.threads >= MAX_CANDIDATES
@@ -199,9 +200,11 @@ class Sample:
         scal = smem.allocate_tensor(Int32, cute.make_layout(8), byte_alignment=16)  # tau, digit, remaining, count
         bvec = cute.zipped_divide(buf, (W,))  # thread `t` owns the key vectors t + it·NT
 
-        ld = cute.make_copy_atom(cute.nvgpu.CopyG2ROp(), cutlass.BFloat16, num_bits_per_copy=W * 16,
+        in_dtype = cutlass.BFloat16 if self.apply_softcap else cutlass.Float32
+        in_bits = 16 if self.apply_softcap else 32
+        ld = cute.make_copy_atom(cute.nvgpu.CopyG2ROp(), in_dtype, num_bits_per_copy=W * in_bits,
                                  load_cache_mode=cute.nvgpu.LoadCacheMode.ALWAYS)
-        frag = cute.make_rmem_tensor((W, NI), cutlass.BFloat16)
+        frag = cute.make_rmem_tensor((W, NI), in_dtype)
         words = cute.make_rmem_tensor((NI,), Int32)
         rk = cute.make_rmem_tensor((W,), Int32)
 
@@ -259,7 +262,8 @@ class Sample:
                 if v < NV:
                     for e in cutlass.range_constexpr(W):
                         i = v * W + e
-                        x = _capped(frag[e, it].to(Float32))
+                        raw_x = frag[e, it].to(Float32)
+                        x = _capped(raw_x) if const_expr(self.apply_softcap) else raw_x
                         if const_expr(spec.valid < V):
                             if i >= spec.valid:
                                 x = neg_inf
@@ -291,7 +295,8 @@ class Sample:
                     cute.arch.sync_threads()
                     if code >= 0:
                         if owner[code] == tidx:
-                            x = _capped(logits[m, c, code].to(Float32))
+                            raw_x = logits[m, c, code].to(Float32)
+                            x = _capped(raw_x) if const_expr(self.apply_softcap) else raw_x
                             p = penalty[m]
                             if x > Float32(0.0):
                                 x = x / p
@@ -467,12 +472,13 @@ class Sample:
 
 
 @common.kernel_cache
-def _compile_sample(spec: SampleSpec, indexed: bool):
+def _compile_sample(spec: SampleSpec, indexed: bool, apply_softcap: bool = True):
     i32, f32 = cutlass.Int32, cutlass.Float32
     C = spec.columns
+    in_dtype = cutlass.BFloat16 if apply_softcap else cutlass.Float32
     return common.compile(
-        Sample(spec, indexed),
-        common.fake(cutlass.BFloat16, (None, C, spec.vocab), spec.vec),
+        Sample(spec, indexed, apply_softcap),
+        common.fake(in_dtype, (None, C, spec.vocab), spec.vec),
         common.fake(f32, (None, C)),
         common.fake(f32, (None,)),
         common.fake(i32, (None,)),
@@ -492,8 +498,9 @@ def _compile_sample(spec: SampleSpec, indexed: bool):
 def sample(logits: torch.Tensor, u: torch.Tensor, temperature: torch.Tensor, top_k: torch.Tensor,
            top_p: torch.Tensor, penalty: torch.Tensor, recent: torch.Tensor, allow_eoa: torch.Tensor,
            force: torch.Tensor, mask_bits: torch.Tensor, mask_id: torch.Tensor, out: torch.Tensor,
-           recent_slots: torch.Tensor | None = None) -> torch.Tensor:
-    """Sample ``out i64[M,C]`` from ``logits bf16[M,C,V]`` (module docstring for the pipeline).
+           recent_slots: torch.Tensor | None = None, *, apply_softcap: bool = True) -> torch.Tensor:
+    """Sample ``out i64[M,C]`` from ``logits bf16[M,C,V]`` (or ``fp32[M,C,V]`` when ``apply_softcap=False``,
+    for already soft-capped/guided logits; module docstring for the pipeline).
 
     The variant follows ``logits``: ``[M,10,4098]`` audio, ``[M,1,41088]`` text. Per row: ``u f32[M,C]`` uniforms in
     [0,1), ``temperature f32[M]``, ``top_k i32[M]`` (``<= 0``: 128), ``top_p f32[M]``, ``penalty f32[M]``,
@@ -506,8 +513,10 @@ def sample(logits: torch.Tensor, u: torch.Tensor, temperature: torch.Tensor, top
     m, c, v = logits.shape
     spec = AUDIO if (c, v) == (AUDIO.columns, AUDIO.vocab) else TEXT
     assert (c, v) == (spec.columns, spec.vocab), f"no sample variant for logits {tuple(logits.shape)}"
-    assert logits.dtype == torch.bfloat16 and logits.is_contiguous()
-    assert logits.data_ptr() % (2 * spec.vec) == 0, "logits rows must start vector-aligned"
+    expected_dtype = torch.bfloat16 if apply_softcap else torch.float32
+    elem_bytes = 2 if apply_softcap else 4
+    assert logits.dtype == expected_dtype and logits.is_contiguous()
+    assert logits.data_ptr() % (elem_bytes * spec.vec) == 0, "logits rows must start vector-aligned"
     assert u.dtype == torch.float32 and u.shape == (m, c)
     assert temperature.dtype == top_p.dtype == penalty.dtype == torch.float32 and top_k.dtype == torch.int32
     assert temperature.shape == top_k.shape == top_p.shape == penalty.shape == mask_id.shape == (m,)
@@ -524,7 +533,7 @@ def sample(logits: torch.Tensor, u: torch.Tensor, temperature: torch.Tensor, top
         assert recent_slots.dtype == torch.int32 and recent_slots.shape == (m,)
         slots_arg = recent_slots
     if m:
-        _compile_sample(spec, recent_slots is not None)(
+        _compile_sample(spec, recent_slots is not None, apply_softcap)(
             logits, u, temperature, top_k, top_p, penalty, recent, slots_arg, allow_eoa, force,
             mask_bits.view(torch.int32), mask_id, out,
         )
